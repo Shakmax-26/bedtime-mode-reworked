@@ -1,4 +1,16 @@
-# Changelog — Bedtime Mode Reworked
+# Changelog — Bedtime RW+
+
+Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the original app's.
+
+## 1.5.0
+- New: "Messages from" (Settings → Sound, under Calls from). Messages from the people you pick still show in the notification shade during bedtime: Nobody, Starred contacts, Chosen contacts, All contacts, or Same as calls. Nobody until you pick, so updating changes nothing
+- Works for your phone's default SMS app, WhatsApp, WhatsApp Business, Telegram (and Telegram X, Nekogram, Plus, Nagram, Cherrygram, OwlGram), Signal and Molly, each with its own switch, and any other app you add
+- Group chats stay hidden, even when an allowed contact writes in them, unless you allow the group: pick it from the groups this phone has seen (name and chat ID only, kept on the phone) or type its name. For each group: "Everyone in this group" or "Only my allowed contacts"
+- New switch "Play sound for allowed messages" (on): your notification sound plays for an allowed message even while the phone is muted
+- "Recent checks" shows what each messaging app reported for the last messages and why they were shown or hidden (no message text)
+- Who wrote is read from the conversation data apps attach for Android, never from the message text, so it works in any language. If the sender or chat can't be identified, the message stays hidden
+- This is now a separate app, "Bedtime RW+", that installs next to the original: its own Do Not Disturb rule ("Bedtime RW+"), Quick Settings tiles ("Bedtime RW+", "Grey RW+") and updates from its own GitHub page
+- Debug builds: a "Test messages" card in Settings → About, and scripts to post fake one-to-one and group messages
 
 ## 1.4.2
 - Times follow your phone's 12/24-hour setting everywhere (time pickers, clock, status notice). Before, the picker was always 24-hour, so "9:30" could end up as 9:30 in the morning

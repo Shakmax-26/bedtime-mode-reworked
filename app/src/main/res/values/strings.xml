@@ -1,8 +1,10 @@
 <resources>
-    <string name="app_name">Bedtime Mode Reworked</string>
-    <string name="launcher_name">Bedtime RW</string>
-    <string name="tile_label">Bedtime</string>
-    <string name="grey_tile_label">Grey screen</string>
+    <!-- "Bedtime RW+" installs next to the original Bedtime Mode Reworked, so every name the
+         system shows (app, Do Not Disturb rules, Quick Settings tiles) says RW+. -->
+    <string name="app_name">Bedtime RW+</string>
+    <string name="launcher_name">Bedtime RW+</string>
+    <string name="tile_label">Bedtime RW+</string>
+    <string name="grey_tile_label">Grey RW+</string>
     <!-- Name of the second Do Not Disturb / Modes rule, used only by the Grey screen tile. -->
-    <string name="grey_rule_name">Grey screen (Bedtime RW)</string>
+    <string name="grey_rule_name">Grey screen (Bedtime RW+)</string>
 </resources>

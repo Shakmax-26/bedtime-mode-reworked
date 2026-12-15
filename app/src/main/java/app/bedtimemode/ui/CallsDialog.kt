@@ -61,13 +61,6 @@ fun CallsDialog(prefs: Prefs, onDismiss: () -> Unit) {
         hasPermission = ok
         if (!ok) denials++
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val c = r.data?.data?.let { readPicked(ctx, it) } ?: return@rememberLauncherForActivityResult
-        if (chosen.none { Callers.sameNumber(it.number, c.number) }) {
-            chosen = chosen + c
-            prefs.chosenContacts = chosen
-        }
-    }
 
     fun select(f: CallsFrom) {
         from = f
@@ -106,56 +99,71 @@ fun CallsDialog(prefs: Prefs, onDismiss: () -> Unit) {
                 }
 
                 if (from.needsContacts && !hasPermission) {
-                    Text(
-                        "This needs access to your contacts, to see who is calling. Nothing leaves the phone.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    FilledTonalButton(
-                        onClick = {
-                            // Asked and refused before: Android won't ask again, so open the app's settings.
-                            if (denials > 0) {
-                                ctx.startActivity(
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)),
-                                )
-                            } else {
-                                askPermission.launch(Manifest.permission.READ_CONTACTS)
-                            }
-                        },
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) { Text("Allow access to contacts") }
+                    ContactsAccessNote("to see who is calling", denials) { askPermission.launch(Manifest.permission.READ_CONTACTS) }
                 }
 
                 if (from == CallsFrom.CHOSEN) {
-                    Text("Chosen contacts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-                    if (chosen.isEmpty()) {
-                        Text(
-                            "Nobody yet. Add the people who must always be able to reach you.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    for (c in chosen) {
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(c.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(c.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            TextButton(onClick = {
-                                chosen = chosen - c
-                                prefs.chosenContacts = chosen
-                            }) { Text("Remove") }
-                        }
-                    }
-                    FilledTonalButton(
-                        onClick = { pick.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) { Text("Add contact") }
+                    ChosenContactsSection(chosen) { chosen = it; prefs.chosenContacts = it }
                 }
             }
         }
     }
+}
+
+/** "This needs access to your contacts" with a button (App info after a refusal). */
+@Composable
+internal fun ContactsAccessNote(why: String, denials: Int, ask: () -> Unit) {
+    val ctx = LocalContext.current
+    Text(
+        "This needs access to your contacts, $why. Nothing leaves the phone.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    FilledTonalButton(
+        onClick = {
+            // Asked and refused before: Android won't ask again, so open the app's settings.
+            if (denials > 0) {
+                ctx.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)),
+                )
+            } else {
+                ask()
+            }
+        },
+        modifier = Modifier.padding(top = 4.dp),
+    ) { Text("Allow access to contacts") }
+}
+
+/** The "Chosen contacts" list with Remove buttons and "Add contact" (the phone's contact picker). */
+@Composable
+internal fun ChosenContactsSection(chosen: List<ChosenContact>, onChange: (List<ChosenContact>) -> Unit) {
+    val ctx = LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val c = r.data?.data?.let { readPicked(ctx, it) } ?: return@rememberLauncherForActivityResult
+        if (chosen.none { Callers.sameNumber(it.number, c.number) }) onChange(chosen + c)
+    }
+    Text("Chosen contacts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+    if (chosen.isEmpty()) {
+        Text(
+            "Nobody yet. Add the people who must always be able to reach you.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    for (c in chosen) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(c.name, style = MaterialTheme.typography.bodyLarge)
+                Text(c.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = { onChange(chosen - c) }) { Text("Remove") }
+        }
+    }
+    FilledTonalButton(
+        onClick = { pick.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
+        modifier = Modifier.padding(top = 8.dp),
+    ) { Text("Add contact") }
 }
 
 /** The picked phone number. The pick itself grants reading it, no Contacts permission needed. */

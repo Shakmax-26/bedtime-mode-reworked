@@ -1,16 +1,13 @@
 <p align="center">
-  <img src="docs/icon.png" width="96" alt="Bedtime Mode Reworked icon">
+  <img src="docs/icon.png" width="96" alt="Bedtime RW+ icon">
 </p>
 
-<h1 align="center">Bedtime Mode Reworked</h1>
+<h1 align="center">Bedtime RW+</h1>
 
 <p align="center">
-  <b>A bedtime mode that actually works.</b><br>
+  <b>A bedtime mode that actually works, now with "Messages from".</b><br>
   Hides every notification at night, keeps your phone silent, and hands everything back in the morning.
-</p>
-
-<p align="center">
-  <a href="https://buymeacoffee.com/mr.ivan.tymoshenko"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="52" alt="Buy me a coffee"></a>
+  Messages from the people (and group chats) you choose still get through.
 </p>
 
 <p align="center">
@@ -19,22 +16,24 @@
 </p>
 
 <p align="center">
-  <b>Google Play:</b> coming soon. The app is in a closed beta test on Google Play right now;
-  you can <a href="#google-play-beta-test">join the beta</a>.
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Shakmax-26/bedtime-mode-reworked?label=latest&color=4c6ef5" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white" alt="Android 10+">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Shakmax-26/bedtime-mode-reworked?color=555" alt="MIT license"></a>
 </p>
 
-<p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/github/downloads/IvanTymoshenko/bedtime-mode-reworked/total?label=downloads&color=4c6ef5" alt="Total downloads"></a>
-  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/IvanTymoshenko/bedtime-mode-reworked?label=latest&color=4c6ef5" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white" alt="Android 10+">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/IvanTymoshenko/bedtime-mode-reworked?color=555" alt="MIT license"></a>
-</p>
+> **This is a fork.** Bedtime RW+ is based on
+> [Bedtime Mode Reworked](https://github.com/IvanTymoshenko/bedtime-mode-reworked) by Ivan
+> Tymoshenko (MIT license), who wrote everything except "Messages from". It is a **separate app**
+> with its own app ID, so it installs **next to** the original: its own settings, its own Do Not
+> Disturb rule ("Bedtime RW+") and its own Quick Settings tiles ("Bedtime RW+", "Grey RW+").
+> Use only one of the two at a time (see [Installing next to the original](#installing-next-to-the-original)).
+> Like the original? [Buy its author a coffee](https://buymeacoffee.com/mr.ivan.tymoshenko).
 
 ---
 
 ## Why this exists
 
-I use an OPPO Find N6. On **ColorOS 16**, Bedtime mode was my favourite feature: when it was on,
+*(The original author's story.)* I use an OPPO Find N6. On **ColorOS 16**, Bedtime mode was my favourite feature: when it was on,
 **nothing** showed up in the notification shade and nothing pushed or buzzed. When the scheduled
 bedtime ended, usually in the morning, **every notification came back to the shade**, so I could
 calmly review them all at once.
@@ -62,6 +61,10 @@ Android 10+ phone, not just OPPO.
   through from starred contacts, people you pick, or all your contacts, and/or repeat callers
   (the same person calling twice within 20 minutes). Works for phone calls and calling apps
   like WhatsApp; the call rings and shows the call screen.
+- 💬 **Messages from** *(new in RW+)*: messages from chosen people still show in the shade and make
+  your notification sound, in your SMS app, WhatsApp, WhatsApp Business, Telegram (and forks),
+  Signal, or any app you add. Group chats stay hidden unless you allow a group. See
+  [Messages from](#messages-from).
 - ☀️ **Gives everything back.** When bedtime ends (or when you turn it off), every hidden
   notification returns to the shade, untouched, with its buttons and actions still working.
 - 🌑 **Black & white screen** (Android 15+). Turns the screen grey during bedtime so it's less
@@ -121,16 +124,66 @@ Android 10+ phone, not just OPPO.
   <br><sub>The Bedtime tile in Quick Settings: one tap to turn it on or off.</sub>
 </p>
 
+## Messages from
+
+Settings → Sound → **Messages from** (in both looks, under *Calls from*).
+
+- **Who:** Nobody (the default, so nothing changes until you pick), Starred contacts, Chosen
+  contacts (picked in the app, separate from the calls list), All contacts, or Same as calls.
+  Their messages are not hidden: they show in the shade.
+- **Sound:** *Play sound for allowed messages* (on by default). Do Not Disturb mutes every app,
+  and ColorOS ignores the rule's list of who may get through, so the app lifts muting for a few
+  seconds and plays your phone's default notification sound (and vibrates, following the ring
+  mode), then mutes again. Each message plays once; a ring mode of Silent stays silent. Something
+  else arriving in those few seconds could make its sound too.
+- **Apps:** your phone's default SMS app (whichever it is), WhatsApp, WhatsApp Business, Telegram
+  and its forks (Telegram X, Nekogram, Plus, Nagram, Cherrygram, OwlGram), Signal and Molly, each
+  with its own switch, plus *Add another app*.
+- **Group chats** stay hidden, even when an allowed contact writes in them, unless you allow the
+  group: tap **Groups** next to an app. Android can't list an app's groups, so the list shows groups
+  that have sent a notification to this phone (with bedtime on or off); only their name and chat
+  ID are kept, on the phone. You can also type a group's name. For each group, choose *Everyone in
+  this group* or *Only my allowed contacts* (checked every 2 minutes, so their message can take up
+  to 2 minutes to show). Muted groups don't send notifications, so they can't come through.
+- **Recent checks** (bottom of Messages from): the last 20 messages checked during bedtime, what
+  their app told about them (group or not, sender, number, contact link, chat ID) and what
+  happened. On the phone only, no message text, cleared when the app restarts.
+
+How it decides, without reading any message text (so any language works): apps attach
+conversation data to their notifications for Android's conversation features: who sent each
+message (a "person", sometimes with a phone number or contact link), whether it's a group, the
+group's name and a chat ID. Bedtime RW+ only uses that. **If the sender or chat can't be
+identified, the message stays hidden.** Known limits:
+
+- Telegram (and Signal for people who aren't in your contacts) only give the sender's **name**, so
+  a stranger using the same name as your contact could get through.
+- Telegram channels look like one-to-one chats named after the channel; Telegram X marks them as
+  bots, which stay hidden.
+- WhatsApp and Telegram X add a message count to group names while several messages wait
+  ("Family (3 messages)"). Groups picked from the list are recognised by their chat ID, so that
+  doesn't matter; a typed name is compared with the name seen before the count was added.
+- Signal with the privacy setting "No name or message" identifies nobody, so it stays hidden.
+- WhatsApp Business and group chats in Google Messages couldn't be checked from published data:
+  use *Recent checks* to see what they report on your phone.
+- Changing Messages from during bedtime applies to new messages; what's already hidden stays
+  hidden until morning.
+
+## Installing next to the original
+
+Bedtime RW+ (`io.github.shakmax26.bedtimemode`) and Bedtime Mode Reworked
+(`io.github.ivantymoshenko.bedtimemode`) are separate apps. Both can be installed, but only one
+should run its schedule: two apps hiding and muting at once get in each other's way. While you use
+RW+, open the original app and turn **Turn on automatically** off (and turn bedtime off there).
+
 ## Install
 
-The GitHub version (below) updates itself from inside the app. A Google Play version is on the
-way: see [Google Play beta test](#google-play-beta-test).
+Bedtime RW+ updates itself from inside the app (from this repository's releases).
 
 1. On your phone, open the **[latest release](../../releases/latest)** and download
-   `BedtimeModeReworked-x.y.z.apk`.
+   `BedtimeRWPlus-x.y.z.apk`.
 2. Open the downloaded file. If asked, allow your browser or file manager to
    **install unknown apps**. *(ColorOS may say "Risk detection failed". Tap **Continue installation**.)*
-3. Open **Bedtime RW** and follow the setup. It's one permission per screen, with instructions:
+3. Open **Bedtime RW+** and follow the setup. It's one permission per screen, with instructions:
 
 | Step | Why it's needed |
 | --- | --- |
@@ -156,10 +209,13 @@ way: see [Google Play beta test](#google-play-beta-test).
   Snoozed notifications leave the shade and Android itself puts them back when the snooze ends.
   If you turn bedtime off early, the app ends the snooze right away and everything returns
   within a second.
-- **Silence:** the app creates its **own Do Not Disturb rule**, called *Bedtime Mode Reworked* in
+- **Silence:** the app creates its **own Do Not Disturb rule**, called *Bedtime RW+* in
   your DND schedules. Keep it enabled. Your other DND settings are never touched.
 - **Never hidden:** alarms, calls, ongoing notifications (music, navigation, downloads),
-  and any apps you allow.
+  any apps you allow, and messages allowed in *Messages from*.
+- **Bundled chats:** WhatsApp and Telegram put several chats under one "bundle header". Hiding a
+  header hides every chat under it, so a header is never hidden while an allowed chat under it
+  shows, and is hidden again as soon as no allowed chat is left.
 - **Ending with your alarm:** the app notices when something starts playing as an alarm sound
   (ColorOS Clock rings without a notification, so this is the reliable signal), or when a clock
   app posts a ringing-alarm notification. Snoozing still counts as the alarm having rung.
@@ -168,24 +224,14 @@ way: see [Google Play beta test](#google-play-beta-test).
 - **Privacy:** the only network request is checking GitHub Releases for updates. Everything else
   stays on your phone.
 
-## Google Play beta test
+## Google Play
 
-Bedtime Mode Reworked is coming to Google Play (published by **Taa Dee**). It isn't public yet:
-Google requires a closed beta test first, which is running now. The Play version is the same app,
-without the in-app updater (Google Play updates it) and without the donate link.
-
-Want to help test it?
-
-1. Join the testers group: **[bedtime-mode-reworked-testers](https://groups.google.com/g/bedtime-mode-reworked-testers)**
-   (with the Google account you use on your phone).
-2. Opt in to the test: **[play.google.com/apps/testing/com.taadee.bedtimemode](https://play.google.com/apps/testing/com.taadee.bedtimemode)**
-3. Install it from Google Play: **[Bedtime Mode Reworked](https://play.google.com/store/apps/details?id=com.taadee.bedtimemode)**
-   (this link only works for testers until the app is public).
-
-The Play version installs next to the GitHub version as a separate app. Use only one at a time,
-so they don't both hide notifications.
+Bedtime RW+ is not on Google Play. The original Bedtime Mode Reworked has a Google Play beta: see
+[its page](https://github.com/IvanTymoshenko/bedtime-mode-reworked#google-play-beta-test).
 
 ## Tested phones
+
+Tested with the original Bedtime Mode Reworked (Messages from is new in RW+ and still being tested):
 
 | Phone | OS | Status |
 | --- | --- | --- |
@@ -210,7 +256,7 @@ or ends.
 picks who rings on the first call: starred contacts, people you choose in the app, or all contacts
 (phone, WhatsApp, Telegram or any calling app), with your ringtone and the call screen. *Repeat
 callers* separately lets anyone through who calls twice within 20 minutes; turn it off if spam
-callers keep trying.
+callers keep trying. *Messages from* does the same for messages (see [Messages from](#messages-from)).
 
 **I wake up at different times. Can bedtime end with my alarm?** Yes. Turn on *End when an alarm
 rings* and set the wake-up time to the latest you'd ever get up. Bedtime then ends whenever your
@@ -224,8 +270,9 @@ alarm goes off, and at the wake-up time on days without one.
 | --- | --- |
 | Notification access switch is greyed out | App info → ⋮ → *Allow restricted settings* |
 | Stops working overnight | Allow unrestricted battery / background activity; lock the app in Recents |
-| Phone still makes sounds | Check *Silence with Do Not Disturb* is on, and that *Bedtime Mode Reworked* is enabled in DND schedules |
-| Two bedtime modes fighting | Turn off the system Bedtime (Digital Wellbeing → Bedtime mode → routine: *None*) |
+| Phone still makes sounds | Check *Silence with Do Not Disturb* is on, and that *Bedtime RW+* is enabled in DND schedules |
+| Two bedtime modes fighting | Turn off the system Bedtime (Digital Wellbeing → Bedtime mode → routine: *None*), and the original Bedtime Mode Reworked's schedule if it's installed |
+| An allowed message stayed hidden | Settings → Sound → Messages from → *Recent checks* shows what its app reported and why |
 
 Found a bug? [Open an issue](../../issues). Include your phone model and Android/OS version, and
 if you can, the file from Settings → About → *Save diagnostic log* (times and app names only, no
@@ -236,26 +283,34 @@ message text).
 Requires JDK 17+ and the Android SDK (platform 36).
 
 ```bash
-./gradlew assembleDebug      # debug build
-./gradlew testDebugUnitTest  # unit tests (schedule and on/off rules)
-./gradlew assembleRelease    # release build (needs keystore.properties, see below)
-scripts/install.sh           # build + install over adb + pre-grant permissions
+./gradlew assembleGithubDebug  # debug build ("Bedtime RW+ Debug", a separate app)
+./gradlew test                 # unit tests (schedule, on/off rules, Messages from)
+./gradlew assembleGithubRelease # release build (needs keystore.properties, see below)
+scripts/install.sh --debug     # build + install the debug build over adb + pre-grant permissions
 ```
+
+**Trying Messages from with fake messages:** in a debug build, Settings → About has a *Test
+messages* card that posts a fake one-to-one or group message from this phone. With a computer and
+adb: `scripts/test-notify.sh direct Mom "+65 8123 4567"` or `scripts/test-notify.sh group Family Mom`
+(Windows: `scripts\test-notify.ps1` with the same arguments). These show as the app
+"Test messages (debug)" in Messages from.
 
 Release signing reads `keystore.properties` (not committed):
 
 ```properties
 storeFile=/path/to/release.jks
 storePassword=...
-keyAlias=bedtimemode
+keyAlias=bedtimerwplus
 keyPassword=...
 ```
 
 Every release must be signed with the same key, or Android will refuse in-app updates.
 
-**Publishing a release:** bump `versionCode`/`versionName` in `app/build.gradle.kts`, add a
-section to `CHANGELOG.md`, then run `scripts/release.sh`. Installed apps pick it up automatically.
+**Publishing a release:** the *Release* GitHub Actions workflow builds, signs and publishes it,
+with the key kept in the repository's secrets. Step-by-step setup (creating the key, adding the
+secrets) and how to publish: [docs/RELEASING.md](docs/RELEASING.md). Every push is also checked by
+the *CI* workflow (unit tests + debug APK).
 
 ## License
 
-[MIT](LICENSE). Free to use, modify and share.
+[MIT](LICENSE). Free to use, modify and share. Original app © Ivan Tymoshenko.

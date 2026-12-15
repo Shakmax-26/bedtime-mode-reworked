@@ -123,6 +123,12 @@ object Dnd {
                 )
                 .allowRepeatCallers(p.repeatCallers)
                 .hideAllVisualEffects()
+                .apply {
+                    // Allowed messages must stay in the shade. ColorOS ignores this rule's visual
+                    // effects anyway; stock Android would hide them from the list. Everything else
+                    // is hidden by the listener (snoozed), so only the list is kept visible.
+                    if (Messages.inUse(p)) showInNotificationList(true)
+                }
                 .build()
             // The "all" filter takes no policy (the system rejects one).
             filter == NotificationManager.INTERRUPTION_FILTER_ALL -> null

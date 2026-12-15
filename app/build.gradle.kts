@@ -12,17 +12,21 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "io.github.ivantymoshenko.bedtimemode"
+        // "Bedtime RW+": a fork of Bedtime Mode Reworked with its own app ID, so it installs next
+        // to the original (separate settings, Do Not Disturb rule and Quick Settings tiles).
+        applicationId = "io.github.shakmax26.bedtimemode"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.4.2"
+        versionCode = 13
+        versionName = "1.5.0"
         // GitHub repo used for in-app update checks (owner/name).
-        buildConfigField("String", "GITHUB_REPO", "\"IvanTymoshenko/bedtime-mode-reworked\"")
+        buildConfigField("String", "GITHUB_REPO", "\"Shakmax-26/bedtime-mode-reworked\"")
     }
 
     // Two stores, each with its own app ID: the GitHub release (self-updater + "Buy me a coffee")
     // and the Google Play build (Play does the updates; no donate link, no install permission).
+    // The fork isn't on Google Play; the play flavor only gets an ID that can't clash with the
+    // original's Play app.
     flavorDimensions += "store"
     productFlavors {
         create("github") {
@@ -32,7 +36,7 @@ android {
         }
         create("play") {
             dimension = "store"
-            applicationId = "com.taadee.bedtimemode"
+            applicationId = "io.github.shakmax26.bedtimemode.play"
             buildConfigField("boolean", "SELF_UPDATE", "false")
             buildConfigField("boolean", "DONATE", "false")
         }
@@ -61,7 +65,7 @@ android {
     }
 
     buildTypes {
-        // Test builds install as a separate app ("Bedtime RW Debug") so the real one and its
+        // Test builds install as a separate app ("Bedtime RW+ Debug") so the real one and its
         // settings are never touched.
         debug {
             applicationIdSuffix = ".debug"
@@ -106,4 +110,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json for JVM tests (android.jar only has stubs that return nothing).
+    testImplementation("org.json:json:20240303")
 }

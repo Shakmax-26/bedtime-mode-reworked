@@ -44,9 +44,33 @@ private data class AppEntry(val pkg: String, val label: String, val icon: ImageB
 
 @Composable
 fun AllowedAppsDialog(prefs: Prefs, onDismiss: () -> Unit) {
+    var allowed by remember { mutableStateOf(prefs.allowedPackages) }
+    AppPickerDialog(
+        title = "Allowed apps",
+        explanation = "Notifications from these apps are not hidden during bedtime. " +
+            "(With Do Not Disturb on they still arrive silently.)",
+        selected = allowed,
+        onToggle = { pkg ->
+            allowed = if (pkg in allowed) allowed - pkg else allowed + pkg
+            prefs.allowedPackages = allowed
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+/** A searchable list of the phone's apps (those with a launcher icon) with checkboxes. */
+@Composable
+internal fun AppPickerDialog(
+    title: String,
+    explanation: String,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onDismiss: () -> Unit,
+    exclude: Set<String> = emptySet(),
+) {
     val ctx = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
-    var allowed by remember { mutableStateOf(prefs.allowedPackages) }
+    val allowed = selected
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -55,7 +79,7 @@ fun AllowedAppsDialog(prefs: Prefs, onDismiss: () -> Unit) {
             val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             pm.queryIntentActivities(launcher, 0)
                 .distinctBy { it.activityInfo.packageName }
-                .filter { it.activityInfo.packageName != ctx.packageName }
+                .filter { it.activityInfo.packageName != ctx.packageName && it.activityInfo.packageName !in exclude }
                 .map { ri ->
                     AppEntry(
                         pkg = ri.activityInfo.packageName,
@@ -71,12 +95,11 @@ fun AllowedAppsDialog(prefs: Prefs, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Allowed apps", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onDismiss) { Text("Done") }
                 }
                 Text(
-                    "Notifications from these apps are not hidden during bedtime. " +
-                        "(With Do Not Disturb on they still arrive silently.)",
+                    explanation,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -101,10 +124,7 @@ fun AllowedAppsDialog(prefs: Prefs, onDismiss: () -> Unit) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        allowed = if (checked) allowed - app.pkg else allowed + app.pkg
-                                        prefs.allowedPackages = allowed
-                                    }
+                                    .clickable { onToggle(app.pkg) }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {

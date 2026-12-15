@@ -1,0 +1,132 @@
+# Publishes a new version of Bedtime RW+ as a GitHub Release (the in-app updater picks it up).
+# Run it from the Actions tab: "Release" → "Run workflow" (on main), after bumping versionName /
+# versionCode in app/build.gradle.kts and adding a "## x.y.z" section to CHANGELOG.md.
+#
+# Signing: the key lives in the repository's secrets (see docs/RELEASING.md). It must be the same
+# key for every release, or phones refuse the update; the run stops if the APK's certificate
+# doesn't match the repository variable SIGNING_CERT_SHA256.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run the Release workflow on the main branch (it was started on ${GITHUB_REF_NAME})."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          [ -n "$VERSION" ] || { echo "::error::versionName not found in app/build.gradle.kts"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION"
+
+      - name: Refuse a version that was already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG already exists. Bump versionName and versionCode in app/build.gradle.kts first."
+            exit 1
+          fi
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no \"## $VERSION\" section."
+            exit 1
+          fi
+
+      - name: Check the signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          EXPECTED: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is missing (see docs/RELEASING.md)."; missing=1; fi
+          done
+          if [ -z "$EXPECTED" ]; then echo "::error::Repository variable SIGNING_CERT_SHA256 is missing (see docs/RELEASING.md)."; missing=1; fi
+          exit $missing
+
+      - name: Set up the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/release.jks"
+          # keystore.properties is read by app/build.gradle.kts; backslashes are escaped for it.
+          esc() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$(esc "$KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(esc "$KEY_ALIAS")"
+            echo "keyPassword=$(esc "$KEY_PASSWORD")"
+          } > keystore.properties
+
+      - name: Test and build the release APK
+        run: ./gradlew test assembleGithubRelease --console=plain
+
+      - name: Check it's signed with your key
+        env:
+          EXPECTED: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          APK=app/build/outputs/apk/github/release/app-github-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          norm() { printf '%s' "$1" | tr -d ':[:space:]' | tr 'A-F' 'a-f'; }
+          if [ -z "$ACTUAL" ] || [ "$(norm "$ACTUAL")" != "$(norm "$EXPECTED")" ]; then
+            echo "::error::The APK is signed with certificate $ACTUAL, but SIGNING_CERT_SHA256 says $EXPECTED. Not publishing: phones would refuse this update. See docs/RELEASING.md."
+            exit 1
+          fi
+          echo "Signed with the expected key ($ACTUAL)."
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          OUT="$RUNNER_TEMP/BedtimeRWPlus-$VERSION.apk"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "$OUT"
+          gh release create "$TAG" "$OUT" --target "$GITHUB_SHA" --title "Bedtime RW+ $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" keystore.properties

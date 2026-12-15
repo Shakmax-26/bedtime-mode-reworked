@@ -140,9 +140,11 @@ object Bedtime {
         val ending = !st.active && p.appliedActive
         if (!ending) {
             if (p.ringThroughKey != null && !RepeatCalls.ringingThrough(p, now)) RepeatCalls.clear(p)
+            if (p.chimeUntil != 0L && !Chime.chiming(p, now)) Chime.clear(p)
             val effects = Dnd.Effects(
-                // A repeat call is ringing: lift muting until it stops (see RepeatCalls).
-                mute = st.active && p.useDnd && !RepeatCalls.ringingThrough(p, now),
+                // A repeat call is ringing, or an allowed message plays its sound: lift muting
+                // until it's done (see RepeatCalls, Chime).
+                mute = st.active && p.useDnd && !RepeatCalls.ringingThrough(p, now) && !Chime.chiming(p, now),
                 grey = Dnd.wantsGrey(p, st),
             )
             Dnd.apply(app, effects)
@@ -159,6 +161,7 @@ object Bedtime {
             Returns.endSession(app, p, now, reason)
             p.appliedActive = false
             RepeatCalls.clear(p)
+            Chime.clear(p)
             // Release held notifications while DND is still on, so they come back silently,
             // then lift DND a few seconds later.
             BedtimeListenerService.releasePending(app)
@@ -167,9 +170,10 @@ object Bedtime {
             }, 4_000)
         }
 
-        // Also wake up when a repeat call's safety timer runs out, to mute again.
+        // Also wake up when a repeat call's or a message sound's safety timer runs out, to mute again.
         val ringEnd = p.ringThroughUntil.takeIf { st.active && p.ringThroughKey != null && it > now }
-        Alarms.schedule(app, listOfNotNull(st.nextChangeAt, ringEnd).minOrNull())
+        val chimeEnd = p.chimeUntil.takeIf { st.active && it > now }
+        Alarms.schedule(app, listOfNotNull(st.nextChangeAt, ringEnd, chimeEnd).minOrNull())
         StatusNotification.update(app, st, p)
         BedtimeTileService.refresh(app)
         GreyTileService.refresh(app)

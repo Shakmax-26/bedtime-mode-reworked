@@ -31,6 +31,8 @@ import app.bedtimemode.BedtimeListenerService
 import app.bedtimemode.CallsFrom
 import app.bedtimemode.Dnd
 import app.bedtimemode.Format
+import app.bedtimemode.MessageRules
+import app.bedtimemode.MessagesFrom
 import app.bedtimemode.Prefs
 import app.bedtimemode.Setup
 
@@ -130,13 +132,38 @@ internal fun SoundCard(s: UiState, p: Prefs, ctx: Context, changed: () -> Unit) 
         SwitchRow("Repeat callers", "Anyone who calls twice within 20 minutes", s.repeatCallers) {
             p.repeatCallers = it; Dnd.refreshRule(ctx); changed()
         }
+        var showMessages by remember { mutableStateOf(false) }
+        LinkRow("Messages from", messagesSummary(s)) { showMessages = true }
+        if (s.messagesFromPicked && MessageRules.effective(s.messagesFrom, s.callsFrom).needsContacts && !s.contactsPermission) {
+            Text(
+                "Needs access to Contacts. Tap Messages from to allow it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        SwitchRow("Play sound for allowed messages", "Your notification sound, even while muted", s.messageSound) {
+            p.messageSound = it; changed()
+        }
         if (showCalls) CallsDialog(p, onDismiss = { showCalls = false; changed() })
+        if (showMessages) MessagesDialog(p, onDismiss = { showMessages = false; Dnd.refreshRule(ctx); changed() })
     }
 }
 
 internal fun callsSummary(s: UiState): String = when (s.callsFrom) {
     CallsFrom.CHOSEN -> "Chosen (${s.chosenContacts.size})"
     else -> s.callsFrom.label
+}
+
+internal fun messagesSummary(s: UiState): String {
+    val who = when (s.messagesFrom) {
+        MessagesFrom.CHOSEN -> "Chosen (${s.messagesChosenCount})"
+        else -> s.messagesFrom.label
+    }
+    return when (s.allowedGroupCount) {
+        0 -> who
+        1 -> "$who + 1 group"
+        else -> "$who + ${s.allowedGroupCount} groups"
+    }
 }
 
 /** Ends bedtime when any alarm starts ringing; the wake-up time stays as the latest end. */

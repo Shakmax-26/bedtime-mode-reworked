@@ -67,7 +67,7 @@ fun MainScreen(showUpdate: Boolean = false, onUpdateShown: () -> Unit = {}) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Bedtime Mode Reworked") },
+            title = { Text(androidx.compose.ui.res.stringResource(app.bedtimemode.R.string.launcher_name)) },
             actions = { TextButton(onClick = { prefs.fancyUi = true }) { Text("Fancy look") } },
         )
     }) { pad ->

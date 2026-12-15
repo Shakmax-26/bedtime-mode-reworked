@@ -75,7 +75,9 @@ private fun UpdateBody(r: Release, st: UpdateState) {
         st.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (st.needsPermission) {
             Text(
-                "Allow \"Install unknown apps\" for Bedtime Mode Reworked, then come back and tap Update again.",
+                "Allow \"Install unknown apps\" for " +
+                    androidx.compose.ui.res.stringResource(app.bedtimemode.R.string.app_name) +
+                    ", then come back and tap Update again.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -252,6 +254,7 @@ fun AboutCard() {
                 TextButton(onClick = { openUrl(ctx, "https://github.com/${BuildConfig.GITHUB_REPO}") }) { Text("GitHub page") }
             }
             SaveLogButton()
+            DebugMessageTest()
             // GitHub build only: Google Play gets no donation link.
             if (BuildConfig.DONATE) DonateCard(onClick = { openUrl(ctx, DONATE_URL) })
         }

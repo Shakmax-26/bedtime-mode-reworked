@@ -131,6 +131,8 @@ class BedtimeListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (isOwn(sbn)) return
         val p = Prefs(this)
+        // Group chats are remembered for the "Messages from" group picker, bedtime on or off.
+        runCatching { Messages.recordSeen(this, sbn, p) }.onFailure { Log.w(TAG, "seen groups: ${it.message}") }
         val st = Bedtime.evaluate(p)
         // Self-heal if an alarm was missed (e.g. the app got killed by the OEM).
         if (st.active != p.appliedActive) Bedtime.sync(this, "listener-drift")
@@ -140,7 +142,7 @@ class BedtimeListenerService : NotificationListenerService() {
         }
         RepeatCalls.onPosted(this, sbn, st, p)
         if (st.active && st.endsAt != null) {
-            if (hold(sbn, st.endsAt, p)) StatusNotification.update(this, st, p)
+            if (hold(sbn, st.endsAt, p, posted = true)) StatusNotification.update(this, st, p)
         } else {
             Returns.returned(this, p, sbn.key)
         }
@@ -148,6 +150,13 @@ class BedtimeListenerService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.packageName != packageName) RepeatCalls.onRemoved(this, sbn, Prefs(this))
+        // An allowed chat went away (read, dismissed): hide its bundle header again if no other
+        // allowed chat of that bundle is left, so the header can't show the hidden chats.
+        if (shown.remove(sbn.key) != null) {
+            val p = Prefs(this)
+            val st = Bedtime.evaluate(p)
+            if (st.active && st.endsAt != null && Messages.inUse(p)) hideLonelySummary(sbn, st.endsAt, p)
+        }
         // If the user swipes our status notification away while bedtime is on, put it back.
         if (sbn.packageName == packageName && sbn.id == StatusNotification.ID) {
             val p = Prefs(this)
@@ -168,8 +177,14 @@ class BedtimeListenerService : NotificationListenerService() {
             onAlarmRinging("already ringing")
             return
         }
+        if (p.sessionStartedAt != messagesSession) {
+            messagesSession = p.sessionStartedAt
+            shown.clear(); watched.clear(); lastChimed.clear(); verdicts.clear()
+        }
         var any = false
-        for (sbn in all) {
+        // Chats first, bundle headers last: a header is only hidden once it's known that none of
+        // its chats is an allowed message (see [hold]).
+        for (sbn in all.sortedBy { Messages.isSummary(it) }) {
             if (!p.hideExisting && sbn.postTime < p.sessionStartedAt && sbn.key !in p.heldKeys) continue
             any = hold(sbn, endsAt, p) || any
         }
@@ -207,16 +222,105 @@ class BedtimeListenerService : NotificationListenerService() {
     /** Longest single snooze; manual "until off" sessions are released explicitly on stop. */
     private val maxSnoozeMs = 7L * 24 * 60 * 60_000
 
-    /** @return true if the notification was snoozed. */
-    private fun hold(sbn: StatusBarNotification, endsAt: Long, p: Prefs): Boolean {
+    /**
+     * @return true if the notification was snoozed. [posted]: it just arrived (not a re-check of
+     * the shade), so an allowed message may play its sound.
+     */
+    private fun hold(sbn: StatusBarNotification, endsAt: Long, p: Prefs, posted: Boolean = false): Boolean {
         if (!shouldHold(sbn, p)) return false
-        val remaining = endsAt - System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val remaining = endsAt - now
         if (remaining < 5_000) return false
-        val duration = minOf(remaining, maxSnoozeMs)
-        return runCatching { snoozeNotification(sbn.key, duration) }
+        var duration = minOf(remaining, maxSnoozeMs)
+
+        // "Messages from": only for listed messaging apps that are switched on, and only when some
+        // message can come through at all. Everything else is hidden exactly as before.
+        val message = Messages.inUse(p) && Messages.isEnabled(this, p, sbn.packageName)
+        val summary = message && Messages.isSummary(sbn)
+        var wasShown = false
+        if (summary) {
+            // Hiding a bundle header hides every chat under it: never while an allowed one shows.
+            if (hasShownChild(sbn)) return false
+        } else if (message) {
+            val d = Messages.check(this, sbn, p)
+            logDecision(sbn, d)
+            wasShown = shown.remove(sbn.key) != null
+            when (d.verdict) {
+                MessageRules.Verdict.SHOW -> {
+                    shown[sbn.key] = sbn.groupKey
+                    watched.remove(sbn.key)
+                    if (posted && MessageRules.shouldChime(d.chimeAt, lastChimed[sbn.key], p.sessionStartedAt, now)) {
+                        lastChimed[sbn.key] = d.chimeAt!!
+                        Chime.play(this, p, sbn.packageName)
+                    }
+                    return false
+                }
+                // Updates to a hidden notification reach nobody (Android applies them silently),
+                // so an allowed group waiting for an allowed contact is hidden in short steps and
+                // checked again each time it comes back.
+                MessageRules.Verdict.WATCH -> {
+                    watched[sbn.key] = sbn.groupKey
+                    duration = minOf(duration, Messages.WATCH_MS)
+                }
+                MessageRules.Verdict.HOLD -> watched.remove(sbn.key)
+            }
+        }
+        val ok = runCatching { snoozeNotification(sbn.key, duration) }
             .onSuccess { Returns.held(this, p, sbn, duration) }
             .onFailure { EventLog.log(this, "snooze failed for ${sbn.key}: ${it.message}") }
             .isSuccess
+        if (ok && summary) rewatch(sbn.groupKey, remaining)
+        if (ok && wasShown) hideLonelySummary(sbn, endsAt, p)
+        return ok
+    }
+
+    // ---------- Messages from (see [Messages]) ----------
+
+    /** Allowed chats showing now: key -> bundle (group key). */
+    private val shown = HashMap<String, String>()
+
+    /** Allowed groups waiting for an allowed contact, hidden in [Messages.WATCH_MS] steps. */
+    private val watched = HashMap<String, String>()
+
+    /** Newest message time that played a sound, per chat, so each message chimes once. */
+    private val lastChimed = HashMap<String, Long>()
+
+    /** Last decision per chat, so the event log only notes changes. */
+    private val verdicts = HashMap<String, MessageRules.Verdict>()
+
+    private var messagesSession = 0L
+
+    /** Whether an allowed chat of [summary]'s bundle is in the shade right now. */
+    private fun hasShownChild(summary: StatusBarNotification): Boolean {
+        if (shown.values.none { it == summary.groupKey }) return false
+        // Can't tell: hide (the safe side).
+        val active = runCatching { activeNotifications }.getOrNull() ?: return false
+        return active.any { it.key != summary.key && it.key in shown && it.groupKey == summary.groupKey }
+    }
+
+    /** [child] is no longer shown: hide its bundle header if no allowed chat of the bundle is left. */
+    private fun hideLonelySummary(child: StatusBarNotification, endsAt: Long, p: Prefs) {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        if (active.any { it.key != child.key && it.key in shown && it.groupKey == child.groupKey }) return
+        active.firstOrNull { it.packageName == child.packageName && it.groupKey == child.groupKey && Messages.isSummary(it) }
+            ?.let { hold(it, endsAt, p) }
+    }
+
+    /**
+     * Hiding a bundle header also hid its waiting groups until morning: put them back on short
+     * steps. (Re-hiding an already hidden notification just replaces its timer.)
+     */
+    private fun rewatch(groupKey: String, remaining: Long) {
+        for ((key, group) in watched) {
+            if (group == groupKey) runCatching { snoozeNotification(key, minOf(remaining, Messages.WATCH_MS)) }
+        }
+    }
+
+    /** Event log: the app, a hash of the chat (never names or text), and the outcome when it changes. */
+    private fun logDecision(sbn: StatusBarNotification, d: MessageRules.Decision) {
+        if (verdicts.put(sbn.key, d.verdict) == d.verdict) return
+        val chat = sbn.key.hashCode().toUInt().toString(16)
+        EventLog.log(this, "message from ${sbn.packageName} (chat $chat): ${d.verdict.name.lowercase()}, ${d.reason}")
     }
 
     // ---------- Bringing them back ----------
