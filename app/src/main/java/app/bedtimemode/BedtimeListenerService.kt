@@ -67,6 +67,12 @@ class BedtimeListenerService : NotificationListenerService() {
         private const val VERIFY_DELAY_MS = 15_000L
         private const val MAX_ATTEMPTS = 3
 
+        /**
+         * Snooze timer that brings hidden notifications back. Was 1 s; now practically instant
+         * (Android may still take ~0.2 s to show them, while it lets its assistant sort them).
+         */
+        private const val FAST_RETURN_MS = 50L
+
         /** Channel of debug-only test notifications (see DebugNotifyReceiver). */
         const val DEBUG_TEST_CHANNEL = "debug_test"
     }
@@ -360,14 +366,15 @@ class BedtimeListenerService : NotificationListenerService() {
         runCatching { activeNotifications.mapTo(HashSet()) { it.key } }.getOrNull()
 
     /**
-     * Android has no public "unsnooze", but re-snoozing a snoozed notification for ~1 s replaces
-     * its timer, so it returns to the shade almost immediately.
+     * Android has no public "unsnooze", but re-snoozing a snoozed notification replaces its timer,
+     * so with a tiny one it returns to the shade at once. Android's own timer (an exact alarm of
+     * the system, which has no minimum delay) brings it back; [ms] must be above 0.
      */
-    private fun resnooze(keys: Collection<String>, what: String) {
+    private fun resnooze(keys: Collection<String>, what: String, ms: Long = FAST_RETURN_MS) {
         if (keys.isEmpty()) return
         var ok = 0
         for (k in keys) {
-            runCatching { snoozeNotification(k, 1_000) }.onSuccess { ok++ }
+            runCatching { snoozeNotification(k, ms) }.onSuccess { ok++ }
                 .onFailure { EventLog.log(this, "release failed for $k: ${it.message}") }
         }
         EventLog.log(this, "released $ok/${keys.size} $what")
@@ -392,7 +399,8 @@ class BedtimeListenerService : NotificationListenerService() {
             Returns.lost(this, p, todo, runCatching { activeNotifications.toList() }.getOrDefault(emptyList()))
             return
         }
-        resnooze(todo, "notifications (attempt $attempt)")
+        // Retries use the old 1 s timer, in case a phone ever ignores a timer that short.
+        resnooze(todo, "notifications (attempt $attempt)", if (attempt == 1) FAST_RETURN_MS else 1_000)
         handler.postDelayed({ release(attempt + 1) }, VERIFY_DELAY_MS)
     }
 

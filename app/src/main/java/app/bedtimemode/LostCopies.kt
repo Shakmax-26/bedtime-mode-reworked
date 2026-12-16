@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.graphics.drawable.Icon
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.graphics.drawable.toBitmap
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 /**
  * Some apps (Telegram especially) cancel or replace a notification while it is snoozed; Android
@@ -24,12 +27,20 @@ object LostCopies {
     /** Tap targets of held notifications; in memory only, so after a restart we open the app. */
     private val taps = ConcurrentHashMap<String, PendingIntent>()
 
+    /** Small icon and colour of held notifications, so a copy looks like its app; in memory only. */
+    private val looks = ConcurrentHashMap<String, Look>()
+
+    private class Look(val icon: Icon?, val color: Int)
+
     fun remember(sbn: StatusBarNotification) {
-        sbn.notification.contentIntent?.let { taps[sbn.key] = it }
+        val n = sbn.notification
+        n.contentIntent?.let { taps[sbn.key] = it }
+        looks[sbn.key] = Look(n.smallIcon, n.color)
     }
 
     fun forget(key: String) {
         taps.remove(key)
+        looks.remove(key)
     }
 
     /** Why a not-back notification gets no copy; null = post one. */
@@ -79,13 +90,19 @@ object LostCopies {
         var posted = 0
         for ((item, skip) in plan(items, opened, shown)) {
             val tap = taps.remove(item.key) ?: launchIntent(ctx, item.pkg)
+            val look = looks.remove(item.key)
             if (skip != null) {
                 EventLog.log(ctx, "no copy for ${item.key}: ${skip.why}")
                 continue
             }
             val app = appLabel(ctx, item.pkg)
+            // Wear the original app's icons, so the copy reads as e.g. WhatsApp at a glance. Android
+            // only lets an app post as itself, so some phones (ColorOS) still draw our icon in
+            // the round spot; the app's icon then shows as the copy's picture.
             val n = Notification.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_bedtime)
+                .setSmallIcon(look?.icon?.let { redrawn(ctx, it, 24) } ?: Icon.createWithResource(ctx, R.drawable.ic_bedtime))
+                .apply { appIcon(ctx, item.pkg)?.let { setLargeIcon(it) } }
+                .apply { if (look != null && look.color != Notification.COLOR_DEFAULT) setColor(look.color) }
                 .setSubText(app)
                 .setContentTitle(item.title.ifBlank { app })
                 .setContentText(item.text)
@@ -128,6 +145,21 @@ object LostCopies {
             },
         )
     }
+
+    /**
+     * [icon] drawn into a picture of [dp] size. The original points into the other app's files;
+     * a picture of our own always shows, wherever the phone draws it. Null if it can't be read.
+     */
+    private fun redrawn(ctx: Context, icon: Icon, dp: Int): Icon? = runCatching {
+        val px = (dp * ctx.resources.displayMetrics.density).roundToInt()
+        icon.loadDrawable(ctx)?.toBitmap(px, px)?.let { Icon.createWithBitmap(it) }
+    }.getOrNull()
+
+    /** The app's own (launcher) icon, as the copy's picture. */
+    private fun appIcon(ctx: Context, pkg: String): Icon? = runCatching {
+        val px = (48 * ctx.resources.displayMetrics.density).roundToInt()
+        Icon.createWithBitmap(ctx.packageManager.getApplicationIcon(pkg).toBitmap(px, px))
+    }.getOrNull()
 
     private fun appLabel(ctx: Context, pkg: String): String = runCatching {
         val pm = ctx.packageManager

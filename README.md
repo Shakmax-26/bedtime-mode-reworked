@@ -85,7 +85,9 @@ Android 10+ phone, not just OPPO.
 - 📜 **History**: what was hidden each night, by app, how much came back, and what didn't (with
   its text). The app also keeps its own on-device copy of everything it hid for 7 days, so you can
   never miss anything. After each night it checks that everything came back and retries if not.
-  If an app removed a notification during the night, you get a copy of it in the morning. Messages
+  If an app removed a notification during the night, you get a copy of it in the morning, with
+  that app's icon as its picture (the copy comes from Bedtime RW+, so some phones still show the
+  moon icon next to it). Messages
   you already read (you had that app open during bedtime) don't come back, and nothing comes back twice.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.
   *(New in RW+)* For each allowed app, choose **Silent**, **Vibrate** or **Sound** (your phone's
@@ -211,7 +213,7 @@ Bedtime RW+ updates itself from inside the app (from this repository's releases)
 - **Hiding:** the app uses Android's built-in **notification snooze** (through notification access).
   Snoozed notifications leave the shade and Android itself puts them back when the snooze ends.
   If you turn bedtime off early, the app ends the snooze right away and everything returns
-  within a second.
+  almost at once.
 - **Silence:** the app creates its **own Do Not Disturb rule**, called *Bedtime RW+* in
   your DND schedules. Keep it enabled. Your other DND settings are never touched.
 - **Never hidden:** alarms, calls, ongoing notifications (music, navigation, downloads),
