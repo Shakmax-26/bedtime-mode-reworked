@@ -263,4 +263,42 @@ class MessagesTest {
         val list = listOf(SeenGroup("com.whatsapp", null, "Family", clean = false, seenAt = 5))
         assertEquals(list, SeenGroup.listFrom(SeenGroup.listToJson(list)))
     }
+
+    // ---------- Silent / Vibrate / Sound per person ----------
+
+    private val dad = ChosenContact("Dad", "+65 9000 1111", null)
+
+    private fun alert(sender: Sender?, perContact: Map<String, AppAlert>, general: AppAlert = AppAlert.SOUND) =
+        MessageRules.alertFor(sender, listOf(mom, dad), perContact, general)
+
+    @Test fun eachChosenContactHasTheirOwnChoice() {
+        val choices = mapOf(mom.number to AppAlert.SILENT, dad.number to AppAlert.VIBRATE)
+        // Matched like Messages from itself: by number, contact link or name.
+        assertEquals(AppAlert.SILENT, alert(Sender("Mum (work)", numbers = listOf("81234567")), choices))
+        assertEquals(AppAlert.SILENT, alert(Sender("M", lookupUris = listOf("content://com.android.contacts/contacts/lookup/0r1-MOMKEY/42")), choices))
+        assertEquals(AppAlert.VIBRATE, alert(Sender("dad"), choices))
+    }
+
+    @Test fun withoutTheirOwnChoiceTheGeneralOneApplies() {
+        assertEquals(AppAlert.VIBRATE, alert(Sender("Dad"), mapOf(mom.number to AppAlert.SILENT), general = AppAlert.VIBRATE))
+        // Not a chosen contact (an "Everyone" group, starred contacts…), unknown or a bot.
+        assertEquals(AppAlert.SOUND, alert(Sender("Bob"), mapOf(mom.number to AppAlert.SILENT)))
+        assertEquals(AppAlert.SOUND, alert(null, mapOf(mom.number to AppAlert.SILENT)))
+        assertEquals(AppAlert.SOUND, alert(Sender("Mom", isBot = true), mapOf(mom.number to AppAlert.SILENT)))
+        assertEquals(AppAlert.SILENT, MessageRules.alertFor(Sender("Mom"), emptyList(), mapOf(mom.number to AppAlert.VIBRATE), AppAlert.SILENT))
+    }
+
+    @Test fun theSoundIsChosenByWhoWrote() {
+        assertEquals("Mom", decide(direct(msg(1, "Mom"))).chimeBy?.name)
+        // In an "only my allowed contacts" group: the allowed contact, not whoever wrote last.
+        val g = listOf(family.copy(mode = GroupMode.ALLOWED_CONTACTS))
+        assertEquals("Mom", decide(group("Family", msg(1, "Mom"), msg(2, "Bob")), g).chimeBy?.name)
+        assertEquals("Bob", decide(group("Family", msg(1, "Mom"), msg(2, "Bob")), listOf(family)).chimeBy?.name)
+    }
+
+    @Test fun perPersonChoicesSurviveSaving() {
+        val m = mapOf(mom.number to AppAlert.SILENT, dad.number to AppAlert.SOUND)
+        // Every choice is stored, Silent included (missing means "follow the general one").
+        assertEquals(m, AppAlerts.parse(AppAlerts.toEntries(m, default = null)))
+    }
 }

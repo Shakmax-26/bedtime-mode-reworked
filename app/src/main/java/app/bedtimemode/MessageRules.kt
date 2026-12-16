@@ -143,9 +143,16 @@ object MessageRules {
 
     /**
      * [chimeAt]: time of the newest message that deserves a sound, if any (the caller plays it
-     * only once per message). [reason]: plain words for "Recent checks".
+     * only once per message); [chimeBy]: who wrote it (their own Silent / Vibrate / Sound, see
+     * [alertFor]). [reason]: plain words for "Recent checks".
      */
-    data class Decision(val verdict: Verdict, val reason: String, val chimeAt: Long? = null, val group: AllowedGroup? = null)
+    data class Decision(
+        val verdict: Verdict,
+        val reason: String,
+        val chimeAt: Long? = null,
+        val group: AllowedGroup? = null,
+        val chimeBy: Sender? = null,
+    )
 
     /** At most this many seen groups are kept (oldest dropped). */
     const val MAX_SEEN = 300
@@ -170,7 +177,7 @@ object MessageRules {
                 s.isBot -> Decision(Verdict.HOLD, "bot or channel")
                 !s.identifiable -> Decision(Verdict.HOLD, "sender not identified")
                 !allowed(s) -> Decision(Verdict.HOLD, "not an allowed contact")
-                else -> Decision(Verdict.SHOW, "allowed contact", chimeAt = newest.time.takeIf { newest.sender != null })
+                else -> Decision(Verdict.SHOW, "allowed contact", chimeAt = newest.time.takeIf { newest.sender != null }, chimeBy = s)
             }
         }
         val g = matchGroup(chat, groups, seen) ?: return Decision(Verdict.HOLD, "group not allowed")
@@ -179,6 +186,7 @@ object MessageRules {
                 Verdict.SHOW, "allowed group",
                 chimeAt = newest.time.takeIf { newest.sender != null && !newest.sender.isBot },
                 group = g,
+                chimeBy = newest.sender,
             )
             GroupMode.ALLOWED_CONTACTS -> {
                 val fromAllowed = others.filter { val s = it.sender!!; !s.isBot && s.identifiable && allowed(s) }
@@ -190,6 +198,7 @@ object MessageRules {
                         Verdict.SHOW, "allowed group, allowed contact wrote",
                         chimeAt = newest.time.takeIf { fromAllowed.last() === newest },
                         group = g,
+                        chimeBy = fromAllowed.last().sender,
                     )
                 }
             }
@@ -263,6 +272,18 @@ object MessageRules {
         at != null && at > (lastChimed ?: Long.MIN_VALUE) && at >= sessionStart && now - at < CHIME_MAX_AGE_MS
 
     const val CHIME_MAX_AGE_MS = 15 * 60_000L
+
+    /**
+     * What an allowed message from [sender] does while muted: the chosen contact's own Silent /
+     * Vibrate / Sound ([perContact], by their stored number), else [general]. [chosen]: the
+     * "Chosen contacts" of Messages from (empty when another choice is in use). Matched like
+     * "Messages from" itself: number, then contact link, then name.
+     */
+    fun alertFor(sender: Sender?, chosen: List<ChosenContact>, perContact: Map<String, AppAlert>, general: AppAlert): AppAlert {
+        val c = sender?.takeIf { it.identifiable && !it.isBot }?.asCaller() ?: return general
+        val who = chosen.firstOrNull { Callers.matches(it, c) } ?: return general
+        return perContact[who.number] ?: general
+    }
 
     private fun norm(s: String) = s.trim().lowercase(Locale.ROOT)
 }

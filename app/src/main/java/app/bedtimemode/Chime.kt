@@ -14,8 +14,8 @@ import android.os.Vibrator
 import android.provider.Settings
 
 /**
- * The sound of an allowed message during bedtime ("Play sound for allowed messages"), and of an
- * allowed app set to Vibrate or Sound ([AppAlert]).
+ * The sound or vibration of an allowed message during bedtime (Vibrate or Sound, for everyone or
+ * per chosen contact), and of an allowed app set to Vibrate or Sound ([AppAlert]).
  *
  * The message's own app can't make a sound: Do Not Disturb mutes every app's notification sound,
  * and ColorOS ignores the rule's list of who may get through (see [RepeatCalls]). So, like calls,
@@ -46,7 +46,7 @@ object Chime {
 
     /**
      * Play the sound (or only vibrate, [vibrateOnly]) for something allowed, if the ring mode
-     * allows it. Callers check their own switch first ([Prefs.messageSound], [Prefs.allowedAppAlerts]).
+     * allows it. Callers check their own choice first ([Messages.alertFor], [Prefs.allowedAppAlerts]).
      */
     fun play(ctx: Context, p: Prefs, what: String, vibrateOnly: Boolean = false) {
         val app = ctx.applicationContext

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -77,12 +78,12 @@ fun AllowedAppsDialog(prefs: Prefs, onDismiss: () -> Unit) {
     )
 }
 
-/** Silent / Vibrate / Sound for one allowed app. */
+/** Silent / Vibrate / Sound for one allowed app (indented under its checkbox) or person. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AlertChoice(current: AppAlert, onPick: (AppAlert) -> Unit) {
+internal fun AlertChoice(current: AppAlert, start: Dp = 48.dp, onPick: (AppAlert) -> Unit) {
     val options = AppAlert.entries
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = start, bottom = 6.dp)) {
         options.forEachIndexed { i, mode ->
             SegmentedButton(
                 selected = mode == current,

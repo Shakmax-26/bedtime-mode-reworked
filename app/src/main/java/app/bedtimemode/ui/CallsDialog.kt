@@ -135,15 +135,26 @@ internal fun ContactsAccessNote(why: String, denials: Int, ask: () -> Unit) {
     ) { Text("Allow access to contacts") }
 }
 
-/** The "Chosen contacts" list with Remove buttons and "Add contact" (the phone's contact picker). */
+/**
+ * The "Chosen contacts" list with Remove buttons and "Add contact" (the phone's contact picker).
+ * [note]: a line under the heading; [below]: extra settings shown under each person.
+ */
 @Composable
-internal fun ChosenContactsSection(chosen: List<ChosenContact>, onChange: (List<ChosenContact>) -> Unit) {
+internal fun ChosenContactsSection(
+    chosen: List<ChosenContact>,
+    note: String? = null,
+    below: (@Composable (ChosenContact) -> Unit)? = null,
+    onChange: (List<ChosenContact>) -> Unit,
+) {
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val c = r.data?.data?.let { readPicked(ctx, it) } ?: return@rememberLauncherForActivityResult
         if (chosen.none { Callers.sameNumber(it.number, c.number) }) onChange(chosen + c)
     }
     Text("Chosen contacts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+    if (note != null && chosen.isNotEmpty()) {
+        Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (chosen.isEmpty()) {
         Text(
             "Nobody yet. Add the people who must always be able to reach you.",
@@ -159,6 +170,7 @@ internal fun ChosenContactsSection(chosen: List<ChosenContact>, onChange: (List<
             }
             TextButton(onClick = { onChange(chosen - c) }) { Text("Remove") }
         }
+        below?.invoke(c)
     }
     FilledTonalButton(
         onClick = { pick.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },

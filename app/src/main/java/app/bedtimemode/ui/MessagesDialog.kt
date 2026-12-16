@@ -64,6 +64,9 @@ fun MessagesDialog(prefs: Prefs, onDismiss: () -> Unit) {
     val calls = remember { prefs.callsFrom }
     var from by remember { mutableStateOf(prefs.messagesFrom) }
     var chosen by remember { mutableStateOf(prefs.messagesChosen) }
+    var alerts by remember { mutableStateOf(prefs.messageContactAlerts) }
+    // Someone without their own choice follows Settings → Sound → Allowed messages.
+    val general = remember { prefs.messageAlert }
     var hasPermission by remember { mutableStateOf(Callers.hasContactsPermission(ctx)) }
     var denials by remember { mutableIntStateOf(0) }
     var off by remember { mutableStateOf(prefs.messageAppsOff) }
@@ -95,8 +98,9 @@ fun MessagesDialog(prefs: Prefs, onDismiss: () -> Unit) {
                     TextButton(onClick = onDismiss) { Text("Done") }
                 }
                 Text(
-                    "Whose messages still show in the notification shade, with a sound, while bedtime hides " +
-                        "everything else. Works for your SMS app and the messaging apps below.",
+                    "Whose messages still show in the notification shade while bedtime hides everything " +
+                        "else, silently, with a vibration or with a sound. Works for your SMS app and the " +
+                        "messaging apps below.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -120,7 +124,22 @@ fun MessagesDialog(prefs: Prefs, onDismiss: () -> Unit) {
                     ContactsAccessNote("to see who wrote", denials) { askPermission.launch(Manifest.permission.READ_CONTACTS) }
                 }
                 if (from == MessagesFrom.CHOSEN) {
-                    ChosenContactsSection(chosen) { chosen = it; prefs.messagesChosen = it }
+                    ChosenContactsSection(
+                        chosen,
+                        note = "For each person: what their messages do while the phone is muted.",
+                        below = { c ->
+                            AlertChoice(alerts[c.number] ?: general, start = 0.dp) { mode ->
+                                alerts = alerts + (c.number to mode)
+                                prefs.messageContactAlerts = alerts
+                            }
+                        },
+                    ) { list ->
+                        chosen = list
+                        prefs.messagesChosen = list
+                        // Forget the choice of anyone removed.
+                        val kept = alerts.filterKeys { n -> list.any { it.number == n } }
+                        if (kept != alerts) { alerts = kept; prefs.messageContactAlerts = kept }
+                    }
                 }
                 if (from == MessagesFrom.SAME_AS_CALLS && calls == CallsFrom.CHOSEN) {
                     Hint("Uses the ${prefs.chosenContacts.size} people chosen in Calls from.")

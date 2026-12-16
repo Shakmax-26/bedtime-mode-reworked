@@ -25,8 +25,9 @@ object AppAlerts {
         e.substring(0, i) to mode
     }.toMap()
 
-    fun toEntries(alerts: Map<String, AppAlert>): Set<String> =
-        alerts.filterValues { it != AppAlert.SILENT }.map { (pkg, mode) -> "$pkg=${mode.name}" }.toSet()
+    /** [default] (a missing entry) isn't stored; null stores every entry. */
+    fun toEntries(alerts: Map<String, AppAlert>, default: AppAlert? = AppAlert.SILENT): Set<String> =
+        alerts.filterValues { it != default }.map { (key, mode) -> "$key=${mode.name}" }.toSet()
 
     /** Android's "group alert behaviour" values (Notification.GROUP_ALERT_*). */
     const val GROUP_ALERT_ALL = 0

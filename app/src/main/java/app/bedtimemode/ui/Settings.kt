@@ -141,8 +141,17 @@ internal fun SoundCard(s: UiState, p: Prefs, ctx: Context, changed: () -> Unit) 
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        SwitchRow("Play sound for allowed messages", "Your notification sound, even while muted", s.messageSound) {
-            p.messageSound = it; changed()
+        // Silent / Vibrate / Sound for allowed messages (chosen contacts can each have their own).
+        Column(Modifier.padding(top = 6.dp)) {
+            Text("Allowed messages", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "What they do while the phone is muted. Sound is your notification sound. " +
+                    "People in Messages from → Chosen contacts can each have their own.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+            AlertChoice(s.messageAlert, start = 0.dp) { p.messageAlert = it; changed() }
         }
         if (showCalls) CallsDialog(p, onDismiss = { showCalls = false; changed() })
         if (showMessages) MessagesDialog(p, onDismiss = { showMessages = false; Dnd.refreshRule(ctx); changed() })

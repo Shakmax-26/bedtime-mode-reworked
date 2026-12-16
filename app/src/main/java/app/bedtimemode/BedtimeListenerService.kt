@@ -328,9 +328,11 @@ class BedtimeListenerService : NotificationListenerService() {
                 MessageRules.Verdict.SHOW -> {
                     shown[sbn.key] = sbn.groupKey
                     watched.remove(sbn.key)
-                    if (posted && p.messageSound && MessageRules.shouldChime(d.chimeAt, lastChimed[sbn.key], p.sessionStartedAt, now)) {
+                    // The sender's own Silent / Vibrate / Sound, or the one for all allowed messages.
+                    val alert = if (posted) Messages.alertFor(p, d.chimeBy) else AppAlert.SILENT
+                    if (alert != AppAlert.SILENT && MessageRules.shouldChime(d.chimeAt, lastChimed[sbn.key], p.sessionStartedAt, now)) {
                         lastChimed[sbn.key] = d.chimeAt!!
-                        Chime.play(this, p, "allowed message (${sbn.packageName})")
+                        Chime.play(this, p, "allowed message (${sbn.packageName})", vibrateOnly = alert == AppAlert.VIBRATE)
                     }
                     return false
                 }

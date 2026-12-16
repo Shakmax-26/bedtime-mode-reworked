@@ -139,10 +139,12 @@ Settings → Sound → **Messages from** (in both looks, under *Calls from*).
 - **Who:** Nobody (the default, so nothing changes until you pick), Starred contacts, Chosen
   contacts (picked in the app, separate from the calls list), All contacts, or Same as calls.
   Their messages are not hidden: they show in the shade.
-- **Sound:** *Play sound for allowed messages* (on by default). Do Not Disturb mutes every app,
-  and ColorOS ignores the rule's list of who may get through, so the app lifts muting for a few
-  seconds and plays your phone's default notification sound (and vibrates, following the ring
-  mode), then mutes again. Each message plays once; a ring mode of Silent stays silent. Something
+- **Sound:** *Allowed messages* in Settings → Sound: **Silent**, **Vibrate** or **Sound** (Sound by
+  default). Each person in *Chosen contacts* can have their own choice too (Messages from →
+  Chosen contacts, under their name). Do Not Disturb mutes every app, and ColorOS ignores the
+  rule's list of who may get through, so for Vibrate or Sound the app lifts muting for a few
+  seconds, vibrates or plays your phone's default notification sound (and vibrates, following the
+  ring mode), then mutes again. Each message plays once; a ring mode of Silent stays silent. Something
   else arriving in those few seconds could make its sound too.
 - **Apps:** your phone's default SMS app (whichever it is), WhatsApp, WhatsApp Business, Telegram
   and its forks (Telegram X, Nekogram, Plus, Nagram, Cherrygram, OwlGram), Signal and Molly, each

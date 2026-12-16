@@ -97,10 +97,23 @@ class Prefs(context: Context) {
         get() = SeenGroup.listFrom(sp.getString("seen_groups", null))
         set(v) = sp.edit { putString("seen_groups", SeenGroup.listToJson(v)) }
 
-    /** Play the notification sound for allowed messages while muted (see [Chime]). */
-    var messageSound: Boolean
-        get() = sp.getBoolean("message_sound", true)
-        set(v) = sp.edit { putBoolean("message_sound", v) }
+    /**
+     * What an allowed message does while muted (see [Chime]), for everyone allowed except chosen
+     * contacts with their own choice ([messageContactAlerts]). Sound until changed; carried over
+     * from the old "Play sound for allowed messages" switch (off = Silent).
+     */
+    var messageAlert: AppAlert
+        get() = sp.getString("message_alert", null)?.let { runCatching { AppAlert.valueOf(it) }.getOrNull() }
+            ?: if (sp.getBoolean("message_sound", true)) AppAlert.SOUND else AppAlert.SILENT
+        set(v) = sp.edit { putString("message_alert", v.name) }
+
+    /**
+     * Silent / Vibrate / Sound per person in [messagesChosen], by their stored number. Someone
+     * without an entry follows [messageAlert].
+     */
+    var messageContactAlerts: Map<String, AppAlert>
+        get() = AppAlerts.parse(sp.getStringSet("message_contact_alerts", emptySet())!!)
+        set(v) = sp.edit { putStringSet("message_contact_alerts", AppAlerts.toEntries(v, default = null)) }
 
     /** Muting is lifted until then to play the sound of an allowed message (see [Chime]). */
     var chimeUntil: Long

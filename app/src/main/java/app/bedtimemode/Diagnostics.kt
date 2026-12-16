@@ -33,7 +33,8 @@ object Diagnostics {
             appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted().map { "$it:${(p.allowedAppAlerts[it] ?: AppAlert.SILENT).name.lowercase()}" }}")
             // Messages from: counts and app names only (no contact or group names).
             appendLine(
-                "messagesFrom=${p.messagesFrom} chosen=${p.messagesChosen.size} sound=${p.messageSound} " +
+                "messagesFrom=${p.messagesFrom} chosen=${p.messagesChosen.size} alert=${p.messageAlert} " +
+                    "perPerson=${p.messageContactAlerts.values.groupingBy { it.name.lowercase() }.eachCount()} " +
                     "smsApp=${Messages.defaultSmsApp(ctx)} appsOff=${p.messageAppsOff.sorted()} appsAdded=${p.messageAppsExtra.sorted()} " +
                     "allowedGroups=${p.allowedGroups.groupingBy { it.pkg }.eachCount()} seenGroups=${p.seenGroups.size}",
             )

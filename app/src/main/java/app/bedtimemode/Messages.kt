@@ -189,6 +189,15 @@ object Messages {
         }
     }
 
+    /**
+     * Silent / Vibrate / Sound for an allowed message from [sender] (see [MessageRules.alertFor]).
+     * Per-person choices exist only for Messages from's own "Chosen contacts".
+     */
+    fun alertFor(p: Prefs, sender: Sender?): AppAlert {
+        val chosen = if (p.messagesFrom == MessagesFrom.CHOSEN) p.messagesChosen else emptyList()
+        return MessageRules.alertFor(sender, chosen, p.messageContactAlerts, p.messageAlert)
+    }
+
     /** Decide about a conversation notification from an enabled messaging app (not a summary). */
     fun check(ctx: Context, sbn: StatusBarNotification, p: Prefs): MessageRules.Decision {
         val chat = chatOf(sbn)

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.bedtimemode.Alarms
+import app.bedtimemode.AppAlert
 import app.bedtimemode.Bedtime
 import app.bedtimemode.BedtimeListenerService
 import app.bedtimemode.CallsFrom
@@ -52,7 +53,7 @@ internal data class UiState(
     val messagesChosenCount: Int,
     val allowedGroupCount: Int,
     val messagesInUse: Boolean,
-    val messageSound: Boolean,
+    val messageAlert: AppAlert,
     val endOnAlarm: Boolean,
     val nextAlarm: Long?,
     val greyOnSchedule: Boolean,
@@ -90,7 +91,7 @@ private fun readStateNow(ctx: Context, p: Prefs) = UiState(
     messagesChosenCount = p.messagesChosen.size,
     allowedGroupCount = p.allowedGroups.size,
     messagesInUse = Messages.inUse(p),
-    messageSound = p.messageSound,
+    messageAlert = p.messageAlert,
     endOnAlarm = p.endOnAlarm,
     nextAlarm = Alarms.nextUserAlarm(ctx),
     greyOnSchedule = p.greyOnSchedule,
