@@ -88,6 +88,9 @@ Android 10+ phone, not just OPPO.
   If an app removed a notification during the night, you get a copy of it in the morning. Messages
   you already read (you had that app open during bedtime) don't come back, and nothing comes back twice.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.
+  *(New in RW+)* For each allowed app, choose **Silent**, **Vibrate** or **Sound** (your phone's
+  notification sound, even while muted). Ongoing notifications and anything the app itself keeps
+  quiet stay silent.
 - 🎨 **Two looks.** *Fancy*: a dark screen with a 24-hour dial you drag to set your bedtime,
   everything in big rounded tiles, and 8 accent colours to choose from. *Classic*: simple Material
   cards. Switch any time.

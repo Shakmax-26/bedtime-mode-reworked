@@ -146,6 +146,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("allowed_packages", emptySet())!!.toSet()
         set(v) = sp.edit { putStringSet("allowed_packages", v) }
 
+    /** Sound or vibration per allowed app while muted (see [AppAlert]); missing = Silent. */
+    var allowedAppAlerts: Map<String, AppAlert>
+        get() = AppAlerts.parse(sp.getStringSet("allowed_app_alerts", emptySet())!!)
+        set(v) = sp.edit { putStringSet("allowed_app_alerts", AppAlerts.toEntries(v)) }
+
     // --- Manual override ---
     var overrideMode: OverrideMode
         get() = runCatching { OverrideMode.valueOf(sp.getString("override_mode", "NONE")!!) }.getOrDefault(OverrideMode.NONE)

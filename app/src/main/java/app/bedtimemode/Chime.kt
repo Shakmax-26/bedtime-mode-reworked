@@ -5,14 +5,17 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 
 /**
- * The sound of an allowed message during bedtime ("Play sound for allowed messages").
+ * The sound of an allowed message during bedtime ("Play sound for allowed messages"), and of an
+ * allowed app set to Vibrate or Sound ([AppAlert]).
  *
  * The message's own app can't make a sound: Do Not Disturb mutes every app's notification sound,
  * and ColorOS ignores the rule's list of who may get through (see [RepeatCalls]). So, like calls,
@@ -41,12 +44,14 @@ object Chime {
     /** Whether muting is lifted for a message sound right now. */
     fun chiming(p: Prefs, now: Long = System.currentTimeMillis()) = p.chimeUntil > now
 
-    /** Play the sound for an allowed message, if the settings and ring mode allow it. */
-    fun play(ctx: Context, p: Prefs, what: String) {
+    /**
+     * Play the sound (or only vibrate, [vibrateOnly]) for something allowed, if the ring mode
+     * allows it. Callers check their own switch first ([Prefs.messageSound], [Prefs.allowedAppAlerts]).
+     */
+    fun play(ctx: Context, p: Prefs, what: String, vibrateOnly: Boolean = false) {
         val app = ctx.applicationContext
         val now = System.currentTimeMillis()
         when {
-            !p.messageSound -> return
             // Not muted: the app's own sound plays as usual.
             !p.useDnd -> return
             RepeatCalls.ringingThrough(p, now) -> return
@@ -55,19 +60,19 @@ object Chime {
         }
         lastStart = now
         p.chimeUntil = now + LIFT_MS
-        EventLog.log(app, "allowed message ($what): unmuted for a moment to play a sound")
+        EventLog.log(app, "$what: unmuted for a moment to ${if (vibrateOnly) "vibrate" else "play a sound"}")
         // Not from inside the listener callback that decided it: sync() re-checks the shade.
         main.post { Bedtime.sync(app, "message-sound") }
-        main.postDelayed({ sound(app) }, START_DELAY_MS)
+        main.postDelayed({ sound(app, vibrateOnly) }, START_DELAY_MS)
         main.postDelayed({ end(app) }, LIFT_MS)
     }
 
-    private fun sound(ctx: Context) {
+    private fun sound(ctx: Context, vibrateOnly: Boolean) {
         val p = Prefs(ctx)
         if (!chiming(p)) return
         val mode = ctx.getSystemService(AudioManager::class.java).ringerMode
         if (mode == AudioManager.RINGER_MODE_SILENT) return
-        if (mode == AudioManager.RINGER_MODE_NORMAL) {
+        if (mode == AudioManager.RINGER_MODE_NORMAL && !vibrateOnly) {
             val uri = RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_NOTIFICATION)
                 ?: Settings.System.DEFAULT_NOTIFICATION_URI
             ringtone = runCatching {
@@ -81,8 +86,16 @@ object Chime {
             }.getOrNull()
         }
         runCatching {
-            ctx.getSystemService(Vibrator::class.java)?.takeIf { it.hasVibrator() }
-                ?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250), -1))
+            val v = ctx.getSystemService(Vibrator::class.java)?.takeIf { it.hasVibrator() } ?: return@runCatching
+            val effect = VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250), -1)
+            // As a notification vibration: allowed from the background, and follows the phone's
+            // "vibrate for notifications" setting.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+            }
         }
     }
 

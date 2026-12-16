@@ -9,6 +9,7 @@ import android.media.AudioPlaybackConfiguration
 import android.os.Build
 import android.os.Handler
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import android.util.Log
 
@@ -143,12 +144,42 @@ class BedtimeListenerService : NotificationListenerService() {
         RepeatCalls.onPosted(this, sbn, st, p)
         if (st.active && st.endsAt != null) {
             if (hold(sbn, st.endsAt, p, posted = true)) StatusNotification.update(this, st, p)
+            else alertAllowedApp(sbn, p)
         } else {
             Returns.returned(this, p, sbn.key)
         }
     }
 
+    /**
+     * "Apps that can still notify" set to Vibrate or Sound: make it although the phone is muted,
+     * if Android would have (see [AppAlerts.wouldAlert]).
+     */
+    private fun alertAllowedApp(sbn: StatusBarNotification, p: Prefs) {
+        if (sbn.packageName !in p.allowedPackages) return
+        val mode = p.allowedAppAlerts[sbn.packageName] ?: return
+        if (mode == AppAlert.SILENT) return
+        val n = sbn.notification
+        val ranking = runCatching { Ranking().takeIf { currentRanking.getRanking(sbn.key, it) } }.getOrNull()
+        val posted = AppAlerts.Posted(
+            ongoing = sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
+            callOrAlarm = n.category == Notification.CATEGORY_CALL || n.category == Notification.CATEGORY_ALARM,
+            importance = ranking?.importance,
+            isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            inGroup = n.group != null,
+            groupAlert = n.groupAlertBehavior,
+            onlyAlertOnce = n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
+            alertedBefore = sbn.key in appAlerted,
+        )
+        if (!AppAlerts.wouldAlert(posted)) return
+        appAlerted += sbn.key
+        Chime.play(this, p, "allowed app ${sbn.packageName}", vibrateOnly = mode == AppAlert.VIBRATE)
+    }
+
+    /** Allowed-app notifications that already alerted this bedtime (for "alert only once"). */
+    private val appAlerted = HashSet<String>()
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        appAlerted.remove(sbn.key)
         if (sbn.packageName != packageName) RepeatCalls.onRemoved(this, sbn, Prefs(this))
         // An allowed chat went away (read, dismissed): hide its bundle header again if no other
         // allowed chat of that bundle is left, so the header can't show the hidden chats.
@@ -179,7 +210,7 @@ class BedtimeListenerService : NotificationListenerService() {
         }
         if (p.sessionStartedAt != messagesSession) {
             messagesSession = p.sessionStartedAt
-            shown.clear(); watched.clear(); lastChimed.clear(); verdicts.clear()
+            shown.clear(); watched.clear(); lastChimed.clear(); verdicts.clear(); appAlerted.clear()
         }
         var any = false
         // Chats first, bundle headers last: a header is only hidden once it's known that none of
@@ -249,9 +280,9 @@ class BedtimeListenerService : NotificationListenerService() {
                 MessageRules.Verdict.SHOW -> {
                     shown[sbn.key] = sbn.groupKey
                     watched.remove(sbn.key)
-                    if (posted && MessageRules.shouldChime(d.chimeAt, lastChimed[sbn.key], p.sessionStartedAt, now)) {
+                    if (posted && p.messageSound && MessageRules.shouldChime(d.chimeAt, lastChimed[sbn.key], p.sessionStartedAt, now)) {
                         lastChimed[sbn.key] = d.chimeAt!!
-                        Chime.play(this, p, sbn.packageName)
+                        Chime.play(this, p, "allowed message (${sbn.packageName})")
                     }
                     return false
                 }

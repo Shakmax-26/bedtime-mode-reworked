@@ -30,7 +30,7 @@ object Diagnostics {
             appendLine("== Settings ==")
             appendLine("schedule=${p.scheduleEnabled} ${Format.logMinute(p.startMinute)}-${Format.logMinute(p.endMinute)} days=${p.days.sorted().joinToString(",") { it.name.take(3) }}")
             appendLine("mute=${p.useDnd} callsFrom=${p.callsFrom} chosen=${p.chosenContacts.size} contactsPerm=${Callers.hasContactsPermission(ctx)} repeatCallers=${p.repeatCallers} endOnAlarm=${p.endOnAlarm} greyOnSchedule=${p.greyOnSchedule} greyOnManual=${p.greyOnManual} greyTile=${p.greyScreenOn}")
-            appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted()}")
+            appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted().map { "$it:${(p.allowedAppAlerts[it] ?: AppAlert.SILENT).name.lowercase()}" }}")
             // Messages from: counts and app names only (no contact or group names).
             appendLine(
                 "messagesFrom=${p.messagesFrom} chosen=${p.messagesChosen.size} sound=${p.messageSound} " +

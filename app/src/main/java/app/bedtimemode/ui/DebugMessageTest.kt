@@ -5,17 +5,20 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,7 +43,16 @@ internal fun DebugMessageTest() {
     var sender by remember { mutableStateOf(first?.name ?: "Mom") }
     var number by remember { mutableStateOf(first?.number ?: "") }
     var group by remember { mutableStateOf("") }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+    val cs = MaterialTheme.colorScheme
+    // Everything in the card uses the card's own text colour (dark on the light card of the
+    // Classic look), not the screen's, which can be light and unreadable on it.
+    val ink = cs.onTertiaryContainer
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = ink,
+        focusedBorderColor = ink, unfocusedBorderColor = ink.copy(alpha = 0.6f),
+        focusedLabelColor = ink, unfocusedLabelColor = ink.copy(alpha = 0.75f),
+    )
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.tertiaryContainer, contentColor = ink)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Test messages (debug build)", style = MaterialTheme.typography.titleSmall)
             Text(
@@ -48,12 +60,16 @@ internal fun DebugMessageTest() {
                     "sure \"Test messages (debug)\" is on in Messages from.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedTextField(sender, { sender = it }, label = { Text("Sender name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(number, { number = it }, label = { Text("Sender number (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(group, { group = it }, label = { Text("Group name (empty = one-to-one)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(sender, { sender = it }, label = { Text("Sender name") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(number, { number = it }, label = { Text("Sender number (optional)") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(group, { group = it }, label = { Text("Group name (empty = one-to-one)") }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { post(ctx, sender, number, group, 0) }) { Text("Post now") }
-                OutlinedButton(onClick = { post(ctx, sender, number, group, 10_000) }) { Text("In 10 s") }
+                OutlinedButton(
+                    onClick = { post(ctx, sender, number, group, 10_000) },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+                    border = BorderStroke(1.dp, ink.copy(alpha = 0.6f)),
+                ) { Text("In 10 s") }
             }
             Text(
                 "\"In 10 s\": lock the phone after tapping, to hear whether the sound plays.",

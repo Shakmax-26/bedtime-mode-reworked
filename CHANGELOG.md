@@ -7,6 +7,7 @@ Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the ori
 - Works for your phone's default SMS app, WhatsApp, WhatsApp Business, Telegram (and Telegram X, Nekogram, Plus, Nagram, Cherrygram, OwlGram), Signal and Molly, each with its own switch, and any other app you add
 - Group chats stay hidden, even when an allowed contact writes in them, unless you allow the group: pick it from the groups this phone has seen (name and chat ID only, kept on the phone) or type its name. For each group: "Everyone in this group" or "Only my allowed contacts"
 - New switch "Play sound for allowed messages" (on): your notification sound plays for an allowed message even while the phone is muted
+- Apps that can still notify: choose Silent, Vibrate or Sound for each allowed app. Silent (as before) unless you change it. Only notifications that would normally make a sound do: not ongoing ones (music, downloads), not ones the app sends quietly, and not quiet updates
 - "Recent checks" shows what each messaging app reported for the last messages and why they were shown or hidden (no message text)
 - Who wrote is read from the conversation data apps attach for Android, never from the message text, so it works in any language. If the sender or chat can't be identified, the message stays hidden
 - This is now a separate app, "Bedtime RW+", that installs next to the original: its own Do Not Disturb rule ("Bedtime RW+"), Quick Settings tiles ("Bedtime RW+", "Grey RW+") and updates from its own GitHub page

@@ -16,8 +16,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
+import app.bedtimemode.AppAlert
 import app.bedtimemode.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,20 +50,53 @@ private data class AppEntry(val pkg: String, val label: String, val icon: ImageB
 @Composable
 fun AllowedAppsDialog(prefs: Prefs, onDismiss: () -> Unit) {
     var allowed by remember { mutableStateOf(prefs.allowedPackages) }
+    var alerts by remember { mutableStateOf(prefs.allowedAppAlerts) }
     AppPickerDialog(
         title = "Allowed apps",
-        explanation = "Notifications from these apps are not hidden during bedtime. " +
-            "(With Do Not Disturb on they still arrive silently.)",
+        explanation = "Notifications from these apps are not hidden during bedtime. For each, choose " +
+            "what it does while the phone is muted: Silent, Vibrate, or Sound (your phone's " +
+            "notification sound). Ongoing notifications (music, downloads) and anything the app " +
+            "itself keeps quiet stay silent." +
+            if (prefs.useDnd) "" else " \"Mute sounds and vibration\" is off, so every app makes its usual sound anyway.",
         selected = allowed,
         onToggle = { pkg ->
             allowed = if (pkg in allowed) allowed - pkg else allowed + pkg
             prefs.allowedPackages = allowed
+            if (pkg !in allowed && pkg in alerts) {
+                alerts = alerts - pkg
+                prefs.allowedAppAlerts = alerts
+            }
         },
         onDismiss = onDismiss,
+        belowSelected = { pkg ->
+            AlertChoice(alerts[pkg] ?: AppAlert.SILENT) { mode ->
+                alerts = alerts + (pkg to mode)
+                prefs.allowedAppAlerts = alerts
+            }
+        },
     )
 }
 
-/** A searchable list of the phone's apps (those with a launcher icon) with checkboxes. */
+/** Silent / Vibrate / Sound for one allowed app. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlertChoice(current: AppAlert, onPick: (AppAlert) -> Unit) {
+    val options = AppAlert.entries
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) {
+        options.forEachIndexed { i, mode ->
+            SegmentedButton(
+                selected = mode == current,
+                onClick = { onPick(mode) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+            ) { Text(mode.label, maxLines = 1) }
+        }
+    }
+}
+
+/**
+ * A searchable list of the phone's apps (those with a launcher icon) with checkboxes.
+ * [belowSelected]: extra settings shown under each ticked app.
+ */
 @Composable
 internal fun AppPickerDialog(
     title: String,
@@ -67,6 +105,7 @@ internal fun AppPickerDialog(
     onToggle: (String) -> Unit,
     onDismiss: () -> Unit,
     exclude: Set<String> = emptySet(),
+    belowSelected: (@Composable (String) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
@@ -121,21 +160,24 @@ internal fun AppPickerDialog(
                     LazyColumn {
                         items(shown, key = { it.pkg }) { app ->
                             val checked = app.pkg in allowed
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggle(app.pkg) }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (app.icon != null) Image(app.icon, null, Modifier.size(36.dp))
-                                else Spacer(Modifier.size(36.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.label, style = MaterialTheme.typography.bodyLarge)
-                                    Text(app.pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onToggle(app.pkg) }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (app.icon != null) Image(app.icon, null, Modifier.size(36.dp))
+                                    else Spacer(Modifier.size(36.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                                        Text(app.pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Checkbox(checked = checked, onCheckedChange = null)
                                 }
-                                Checkbox(checked = checked, onCheckedChange = null)
+                                if (checked && belowSelected != null) belowSelected(app.pkg)
                             }
                         }
                     }
