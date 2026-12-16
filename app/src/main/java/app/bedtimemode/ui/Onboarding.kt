@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -44,6 +45,7 @@ import app.bedtimemode.Bedtime
 import app.bedtimemode.BuildConfig
 import app.bedtimemode.Format
 import app.bedtimemode.Prefs
+import app.bedtimemode.R
 import app.bedtimemode.Setup
 
 private enum class Step { WELCOME, LISTENER, DND, NOTIFICATIONS, ALARMS, USAGE, BATTERY, BUILT_IN, TILE, SCHEDULE }
@@ -52,6 +54,9 @@ private enum class Step { WELCOME, LISTENER, DND, NOTIFICATIONS, ALARMS, USAGE, 
 @Composable
 fun Onboarding(onDone: () -> Unit) {
     val ctx = LocalContext.current
+    // The name Android shows in its settings lists, so the steps point at this app's entry and
+    // not at the original Bedtime Mode Reworked when both are installed.
+    val appName = stringResource(R.string.app_name)
     val prefs = remember { Prefs(ctx) }
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     var setup by remember { mutableStateOf(Setup.state(ctx)) }
@@ -93,7 +98,7 @@ fun Onboarding(onDone: () -> Unit) {
 
                 when (step) {
                     Step.WELCOME -> StepBody(
-                        title = "Welcome to Bedtime Mode Reworked",
+                        title = "Welcome to $appName",
                         text = "At night this app hides every notification from your notification shade and " +
                             "keeps the phone silent. In the morning, everything comes back to the shade so " +
                             "you can review it.\n\nIt needs a few permissions. This takes about a minute, " +
@@ -106,7 +111,7 @@ fun Onboarding(onDone: () -> Unit) {
                         title = "${n(Step.LISTENER)}. Notification access",
                         text = "This lets the app hide notifications at bedtime and bring them back in the " +
                             "morning. Nothing is read, stored or sent anywhere.\n\n" +
-                            "Tap the button, then turn on \"Bedtime Mode Reworked\".",
+                            "Tap the button, then turn on \"$appName\".",
                         done = setup.listener,
                     ) {
                         GrantOrNext(setup.listener, "Open notification access", { Setup.openListenerSettings(ctx) }, next)
@@ -125,7 +130,7 @@ fun Onboarding(onDone: () -> Unit) {
                     Step.DND -> StepBody(
                         title = "${n(Step.DND)}. Do Not Disturb access",
                         text = "Used to silence sound, vibration and pop-ups at bedtime. Alarms will still " +
-                            "ring.\n\nTap the button, then allow \"Bedtime Mode Reworked\".",
+                            "ring.\n\nTap the button, then allow \"$appName\".",
                         done = setup.dnd,
                     ) { GrantOrNext(setup.dnd, "Open Do Not Disturb access", { Setup.openDndSettings(ctx) }, next) }
 
@@ -145,20 +150,20 @@ fun Onboarding(onDone: () -> Unit) {
                     Step.ALARMS -> StepBody(
                         title = "${n(Step.ALARMS)}. Alarms & reminders",
                         text = "Lets bedtime start and end exactly on time, even when the phone is asleep." +
-                            "\n\nTap the button, then turn on \"Bedtime Mode Reworked\".",
+                            "\n\nTap the button, then turn on \"$appName\".",
                         done = setup.exactAlarm,
                     ) { GrantOrNext(setup.exactAlarm, "Open Alarms & reminders", { Setup.openExactAlarmSettings(ctx) }, next) }
 
                     Step.USAGE -> StepBody(
                         title = "${n(Step.USAGE)}. Usage access",
-                        text = USAGE_WHY + "\n\nTap the button, then turn on \"Bedtime Mode Reworked\".",
+                        text = USAGE_WHY + "\n\nTap the button, then turn on \"$appName\".",
                         done = setup.usageAccess,
                     ) { GrantOrNext(setup.usageAccess, "Open usage access", { Setup.openUsageAccessSettings(ctx) }, next) }
 
                     Step.BATTERY -> StepBody(
                         title = "${n(Step.BATTERY)}. Keep it running at night",
                         text = "Phones (especially OPPO, OnePlus, Xiaomi, Samsung) close background apps to " +
-                            "save battery. That would stop Bedtime Mode Reworked in the middle of the night.",
+                            "save battery. That would stop $appName in the middle of the night.",
                         done = setup.battery,
                     ) {
                         if (!setup.battery) {
@@ -169,8 +174,8 @@ fun Onboarding(onDone: () -> Unit) {
                         HintCard(
                             "On ColorOS / OxygenOS also:",
                             "• App info → Battery usage → select \"Allow background activity\"\n" +
-                                "• If your phone has an \"Auto launch\" setting, turn it on for Bedtime Mode Reworked\n" +
-                                "• In Recent apps, lock the Bedtime Mode Reworked card so it isn't cleared",
+                                "• If your phone has an \"Auto launch\" setting, turn it on for $appName\n" +
+                                "• In Recent apps, lock the $appName card so it isn't cleared",
                         ) { OutlinedButton(onClick = { Setup.openAppDetails(ctx) }) { Text("Open App info") } }
                         Button(onClick = next, Modifier.fillMaxWidth()) { Text(if (setup.battery) "Next" else "Skip for now") }
                     }
@@ -180,8 +185,10 @@ fun Onboarding(onDone: () -> Unit) {
                         text = "If your phone's built-in Bedtime / Do Not Disturb schedules are on, they can " +
                             "fight with this app. Turn off their schedules:\n\n" +
                             "• Digital Wellbeing → Bedtime mode → Bedtime routine → None\n" +
-                            "• Do Not Disturb → Schedules → turn off old schedules\n\n" +
-                            "Keep the \"Bedtime Mode Reworked\" schedule entry ON — that one is this app.",
+                            "• Do Not Disturb → Schedules → turn off old schedules\n" +
+                            "• If the original Bedtime Mode Reworked is also installed, turn its schedule " +
+                            "off in that app, so the two don't both hide notifications\n\n" +
+                            "Keep the \"$appName\" schedule entry ON — that one is this app.",
                     ) {
                         OutlinedButton(onClick = { Setup.openZenSettings(ctx) }, Modifier.fillMaxWidth()) {
                             Text("Open Do Not Disturb settings")
@@ -265,7 +272,7 @@ private fun HintCard(title: String, body: String, action: @Composable () -> Unit
 /** Why the app asks for usage access; shared by onboarding and the pop-up for existing users. */
 internal const val USAGE_WHY =
     "When you read a message during bedtime, its app clears the notification. Usage access lets " +
-        "Bedtime Mode Reworked see that you opened that app, so the message doesn't come back in the " +
+        "this app see that you opened that app, so the message doesn't come back in the " +
         "morning as a copy.\n\nOnly the time you opened each app is checked, on the phone. Nothing is " +
         "stored or sent anywhere."
 

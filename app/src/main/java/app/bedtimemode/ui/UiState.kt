@@ -16,12 +16,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.bedtimemode.Alarms
+import app.bedtimemode.AppAlert
 import app.bedtimemode.Bedtime
 import app.bedtimemode.BedtimeListenerService
 import app.bedtimemode.CallsFrom
 import app.bedtimemode.Callers
 import app.bedtimemode.ChosenContact
 import app.bedtimemode.History
+import app.bedtimemode.Messages
+import app.bedtimemode.MessagesFrom
 import app.bedtimemode.Prefs
 import app.bedtimemode.SessionRecord
 import app.bedtimemode.Setup
@@ -45,6 +48,12 @@ internal data class UiState(
     val repeatCallers: Boolean,
     val chosenContacts: List<ChosenContact>,
     val contactsPermission: Boolean,
+    val messagesFrom: MessagesFrom,
+    val messagesFromPicked: Boolean,
+    val messagesChosenCount: Int,
+    val allowedGroupCount: Int,
+    val messagesInUse: Boolean,
+    val messageAlert: AppAlert,
     val endOnAlarm: Boolean,
     val nextAlarm: Long?,
     val greyOnSchedule: Boolean,
@@ -77,6 +86,12 @@ private fun readStateNow(ctx: Context, p: Prefs) = UiState(
     repeatCallers = p.repeatCallers,
     chosenContacts = p.chosenContacts,
     contactsPermission = Callers.hasContactsPermission(ctx),
+    messagesFrom = p.messagesFrom,
+    messagesFromPicked = p.messagesFromPicked,
+    messagesChosenCount = p.messagesChosen.size,
+    allowedGroupCount = p.allowedGroups.size,
+    messagesInUse = Messages.inUse(p),
+    messageAlert = p.messageAlert,
     endOnAlarm = p.endOnAlarm,
     nextAlarm = Alarms.nextUserAlarm(ctx),
     greyOnSchedule = p.greyOnSchedule,

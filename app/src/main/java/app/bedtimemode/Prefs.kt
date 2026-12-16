@@ -62,6 +62,64 @@ class Prefs(context: Context) {
         get() = ChosenContact.listFrom(sp.getString("chosen_contacts", null))
         set(v) = sp.edit { putString("chosen_contacts", ChosenContact.listToJson(v)) }
 
+    // --- Messages from (see [Messages]) ---
+    /** Whose messages still show during bedtime. Nobody until picked, so an update changes nothing. */
+    var messagesFrom: MessagesFrom
+        get() = sp.getString("messages_from", null)?.let { runCatching { MessagesFrom.valueOf(it) }.getOrNull() }
+            ?: MessagesFrom.NOBODY
+        set(v) = sp.edit { putString("messages_from", v.name) }
+
+    /** [messagesFrom] was picked in the "Messages from" screen. */
+    val messagesFromPicked get() = sp.contains("messages_from")
+
+    /** Contacts picked for [MessagesFrom.CHOSEN] (separate from the calls list). */
+    var messagesChosen: List<ChosenContact>
+        get() = ChosenContact.listFrom(sp.getString("messages_chosen", null))
+        set(v) = sp.edit { putString("messages_chosen", ChosenContact.listToJson(v)) }
+
+    /** Listed messaging apps the user switched off. */
+    var messageAppsOff: Set<String>
+        get() = sp.getStringSet("message_apps_off", emptySet())!!.toSet()
+        set(v) = sp.edit { putStringSet("message_apps_off", v) }
+
+    /** Other apps the user added to the messaging apps. */
+    var messageAppsExtra: Set<String>
+        get() = sp.getStringSet("message_apps_extra", emptySet())!!.toSet()
+        set(v) = sp.edit { putStringSet("message_apps_extra", v) }
+
+    /** Group chats that may come through. */
+    var allowedGroups: List<AllowedGroup>
+        get() = AllowedGroup.listFrom(sp.getString("allowed_groups", null))
+        set(v) = sp.edit { putString("allowed_groups", AllowedGroup.listToJson(v)) }
+
+    /** Group chats seen in notifications (name + chat ID only), for the group picker. */
+    var seenGroups: List<SeenGroup>
+        get() = SeenGroup.listFrom(sp.getString("seen_groups", null))
+        set(v) = sp.edit { putString("seen_groups", SeenGroup.listToJson(v)) }
+
+    /**
+     * What an allowed message does while muted (see [Chime]), for everyone allowed except chosen
+     * contacts with their own choice ([messageContactAlerts]). Sound until changed; carried over
+     * from the old "Play sound for allowed messages" switch (off = Silent).
+     */
+    var messageAlert: AppAlert
+        get() = sp.getString("message_alert", null)?.let { runCatching { AppAlert.valueOf(it) }.getOrNull() }
+            ?: if (sp.getBoolean("message_sound", true)) AppAlert.SOUND else AppAlert.SILENT
+        set(v) = sp.edit { putString("message_alert", v.name) }
+
+    /**
+     * Silent / Vibrate / Sound per person in [messagesChosen], by their stored number. Someone
+     * without an entry follows [messageAlert].
+     */
+    var messageContactAlerts: Map<String, AppAlert>
+        get() = AppAlerts.parse(sp.getStringSet("message_contact_alerts", emptySet())!!)
+        set(v) = sp.edit { putStringSet("message_contact_alerts", AppAlerts.toEntries(v, default = null)) }
+
+    /** Muting is lifted until then to play the sound of an allowed message (see [Chime]). */
+    var chimeUntil: Long
+        get() = sp.getLong("chime_until", 0L)
+        set(v) = sp.edit { putLong("chime_until", v) }
+
     /** End the session as soon as an alarm starts ringing (any clock app). */
     var endOnAlarm: Boolean
         get() = sp.getBoolean("end_on_alarm", false)
@@ -100,6 +158,11 @@ class Prefs(context: Context) {
     var allowedPackages: Set<String>
         get() = sp.getStringSet("allowed_packages", emptySet())!!.toSet()
         set(v) = sp.edit { putStringSet("allowed_packages", v) }
+
+    /** Sound or vibration per allowed app while muted (see [AppAlert]); missing = Silent. */
+    var allowedAppAlerts: Map<String, AppAlert>
+        get() = AppAlerts.parse(sp.getStringSet("allowed_app_alerts", emptySet())!!)
+        set(v) = sp.edit { putStringSet("allowed_app_alerts", AppAlerts.toEntries(v)) }
 
     // --- Manual override ---
     var overrideMode: OverrideMode

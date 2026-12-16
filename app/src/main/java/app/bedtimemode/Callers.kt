@@ -11,6 +11,7 @@ import android.provider.ContactsContract
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLDecoder
 
 /** Whose calls ring through during bedtime (repeat callers are a separate switch). */
 enum class CallsFrom(val label: String, val needsContacts: Boolean = false) {
@@ -42,8 +43,12 @@ data class ChosenContact(val name: String, val number: String, val lookup: Strin
  * contact link; messaging apps usually give only a name. Checked against [CallsFrom].
  */
 object Callers {
-    /** What a call notification says about the caller. */
-    data class Caller(val numbers: List<String>, val lookupUris: List<Uri>, val names: List<String>)
+    /**
+     * What a call (or message) notification says about the person: phone numbers, contact links
+     * (`content://com.android.contacts/…` as text, so the matching below runs in plain unit
+     * tests) and names.
+     */
+    data class Caller(val numbers: List<String>, val lookupUris: List<String>, val names: List<String>)
 
     fun of(sbn: StatusBarNotification): Caller {
         val ex = sbn.notification.extras
@@ -58,7 +63,7 @@ object Callers {
         }
         val uris = people.mapNotNull { it.uri }
         val numbers = uris.filter { it.startsWith("tel:") }.map { Uri.decode(it.removePrefix("tel:")) }
-        val lookups = uris.filter { it.startsWith("content://com.android.contacts/") }.map(Uri::parse)
+        val lookups = uris.filter { it.startsWith(CONTACTS_URI_PREFIX) }
         val names = (people.mapNotNull { it.name?.toString() } +
             listOfNotNull(ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()))
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -76,11 +81,24 @@ object Callers {
         CallsFrom.CONTACTS -> hasContactsPermission(ctx) && runCatching { lookup(ctx, c) != null }.getOrDefault(false)
     }
 
+    const val CONTACTS_URI_PREFIX = "content://com.android.contacts/"
+
     /** By number, then contact link, then name (messaging apps give only a name). */
     fun matches(chosen: ChosenContact, c: Caller): Boolean =
         c.numbers.any { sameNumber(it, chosen.number) } ||
-            (chosen.lookup != null && c.lookupUris.any { chosen.lookup in it.pathSegments }) ||
-            c.names.any { it.equals(chosen.name.trim(), ignoreCase = true) }
+            (chosen.lookup != null && c.lookupUris.any { hasPathSegment(it, chosen.lookup) }) ||
+            c.names.any { it.trim().equals(chosen.name.trim(), ignoreCase = true) }
+
+    /**
+     * Whether the contact link [uri] contains [segment] as one of its path parts (decoded), like
+     * Android's `Uri.pathSegments`: the contact's lookup key is one of them.
+     */
+    fun hasPathSegment(uri: String, segment: String): Boolean {
+        val path = uri.substringBefore('?').substringBefore('#').substringAfter("://", uri)
+        return path.split('/').drop(1).any { part ->
+            part == segment || runCatching { URLDecoder.decode(part.replace("+", "%2B"), "UTF-8") }.getOrNull() == segment
+        }
+    }
 
     /**
      * Same phone number, ignoring formatting and the country prefix: "+65 8123 4567" and
@@ -95,7 +113,7 @@ object Callers {
     }
 
     /** Looks the caller up in Contacts: null = not a contact, true / false = starred or not. */
-    private fun lookup(ctx: Context, c: Caller): Boolean? {
+    internal fun lookup(ctx: Context, c: Caller): Boolean? {
         val cr = ctx.contentResolver
         val starred = ContactsContract.Contacts.STARRED
         var found: Boolean? = null
@@ -104,7 +122,7 @@ object Callers {
                 while (cur.moveToNext()) found = (found == true) || cur.getInt(0) == 1
             }
         }
-        for (u in c.lookupUris) take(u)
+        for (u in c.lookupUris) take(Uri.parse(u))
         for (n in c.numbers) take(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(n)))
         if (found == null) {
             for (name in c.names) take(ContactsContract.Contacts.CONTENT_URI, "${ContactsContract.Contacts.DISPLAY_NAME} = ? COLLATE NOCASE", arrayOf(name))

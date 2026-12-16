@@ -100,6 +100,21 @@ object Dnd {
     internal fun nm(ctx: Context): NotificationManager = ctx.getSystemService(NotificationManager::class.java)
 
     /**
+     * For the diagnostic log: the bedtime rule as the system stored it, and what the phone actually
+     * applies right now. They differ on ColorOS, which uses its own Do Not Disturb settings.
+     */
+    fun describe(ctx: Context): String = buildString {
+        val nm = nm(ctx)
+        appendLine("filter now=${nm.currentInterruptionFilter} bedtime rule on=${bedtimeRule.isOn(ctx)}")
+        Prefs(ctx).zenRuleId?.let { id ->
+            appendLine("bedtime rule as stored: ${runCatching { nm.getAutomaticZenRule(id)?.zenPolicy }.getOrElse { it.message }}")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            appendLine("applied now: ${runCatching { nm.consolidatedNotificationPolicy }.getOrElse { it.message }}")
+        }
+    }.trimEnd()
+
+    /**
      * Muting uses the priority filter (that is what Do Not Disturb is). Grey without muting uses
      * the "all" filter (Android 15+), so Do Not Disturb doesn't show as on and turning it off
      * in Quick Settings doesn't take the grey screen with it.
@@ -123,6 +138,25 @@ object Dnd {
                 )
                 .allowRepeatCallers(p.repeatCallers)
                 .hideAllVisualEffects()
+                .apply {
+                    // Apps on the phone's own Do Not Disturb exceptions ("apps that can interrupt",
+                    // or a channel set to override Do Not Disturb) would otherwise make their own
+                    // sound and vibration through bedtime, whatever "Apps that can still notify"
+                    // says (Silent / Vibrate / Sound). During bedtime, the app's own list should
+                    // decide. Alarms and calls don't depend on this and are unaffected.
+                    // ColorOS ignores this, as it ignores the calls list: on a OnePlus 13 with
+                    // ColorOS 17, Google Tasks (its channel overriding Do Not Disturb) still vibrated
+                    // while set to Silent, and the applied policy still allowed priority channels
+                    // (noteBreakthrough's log entry). There, only the phone's own list helps.
+                    val blockExceptions = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                    if (blockExceptions) allowPriorityChannels(false)
+                    // Allowed messages must stay in the shade. ColorOS ignores this rule's visual
+                    // effects anyway; stock Android would hide them from the list. Everything else
+                    // is hidden by the listener (snoozed), so only the list is kept visible. Our
+                    // own status notice stays visible by overriding Do Not Disturb; with that
+                    // blocked above, it needs the list kept visible too.
+                    if (Messages.inUse(p) || blockExceptions) showInNotificationList(true)
+                }
                 .build()
             // The "all" filter takes no policy (the system rejects one).
             filter == NotificationManager.INTERRUPTION_FILTER_ALL -> null

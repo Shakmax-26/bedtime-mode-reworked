@@ -1,4 +1,20 @@
-# Changelog — Bedtime Mode Reworked
+# Changelog — Bedtime RW+
+
+Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the original app's.
+
+## 1.5.0
+- New: "Messages from" (Settings → Sound, under Calls from). Messages from the people you pick still show in the notification shade during bedtime: Nobody, Starred contacts, Chosen contacts, All contacts, or Same as calls. Nobody until you pick, so updating changes nothing
+- Works for your phone's default SMS app, WhatsApp, WhatsApp Business, Telegram (and Telegram X, Nekogram, Plus, Nagram, Cherrygram, OwlGram), Signal and Molly, each with its own switch, and any other app you add
+- Group chats stay hidden, even when an allowed contact writes in them, unless you allow the group: pick it from the groups this phone has seen (name and chat ID only, kept on the phone) or type its name. For each group: "Everyone in this group" or "Only my allowed contacts"
+- New "Allowed messages" choice in Settings → Sound: Silent, Vibrate or Sound (your notification sound, even while the phone is muted). Sound until you change it. Each person in Messages from → Chosen contacts can have their own Silent / Vibrate / Sound
+- Apps that can still notify: choose Silent, Vibrate or Sound for each allowed app. Silent (as before) unless you change it. Only notifications that would normally make a sound do: not ongoing ones (music, downloads), not ones the app sends quietly, and not quiet updates
+- Bedtime's Do Not Disturb rule asks Android (15 and later) to ignore the phone's own Do Not Disturb exceptions ("apps that can interrupt"), so the Silent / Vibrate / Sound choice decides. ColorOS doesn't follow this: there, an app on that list still makes its own sound or vibration, so take it off the list to keep it quiet. When an allowed app gets through Do Not Disturb, the diagnostic log says why, and it now also shows the phone's Do Not Disturb settings
+- Turning bedtime off brings hidden notifications back almost at once (was about a second), and Do Not Disturb (the moon in the status bar) turns off as soon as they are back instead of 4 seconds later
+- Morning copies of notifications an app removed during the night show that app's icon. On Android 13 and later they are shown as a one-message conversation, so the app's icon can take the place of the moon
+- "Recent checks" shows what each messaging app reported for the last messages and why they were shown or hidden (no message text)
+- Who wrote is read from the conversation data apps attach for Android, never from the message text, so it works in any language. If the sender or chat can't be identified, the message stays hidden
+- This is now a separate app, "Bedtime RW+", that installs next to the original: its own Do Not Disturb rule ("Bedtime RW+"), Quick Settings tiles ("Bedtime RW+", "Grey RW+") and updates from its own GitHub page
+- Debug builds: a "Test messages" card in Settings → About (with a "Sample morning copy" button), and scripts to post fake one-to-one and group messages
 
 ## 1.4.2
 - Times follow your phone's 12/24-hour setting everywhere (time pickers, clock, status notice). Before, the picker was always 24-hour, so "9:30" could end up as 9:30 in the morning

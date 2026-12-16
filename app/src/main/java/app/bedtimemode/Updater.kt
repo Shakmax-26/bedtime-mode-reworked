@@ -164,7 +164,7 @@ object Updater {
         )
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_bedtime)
-            .setContentTitle("Bedtime Mode Reworked ${r.version} is available")
+            .setContentTitle("${ctx.getString(R.string.launcher_name)} ${r.version} is available")
             .setContentText(r.notes.lineSequence().firstOrNull { it.isNotBlank() }?.trimStart('-', '*', ' ') ?: "Tap to see what's new")
             .setContentIntent(open)
             .setAutoCancel(true)

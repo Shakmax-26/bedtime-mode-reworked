@@ -12,14 +12,14 @@ import java.time.LocalDate
  */
 object Diagnostics {
 
-    fun fileName(): String = "bedtime-rw-log-${LocalDate.now()}.txt"
+    fun fileName(): String = "bedtime-rwplus-log-${LocalDate.now()}.txt"
 
     fun report(ctx: Context): String {
         val p = Prefs(ctx)
         val st = Bedtime.evaluate(p)
         val setup = Setup.state(ctx)
         return buildString {
-            appendLine("Bedtime RW ${Updater.currentVersion} (${ctx.packageName})")
+            appendLine("Bedtime RW+ ${Updater.currentVersion} (${ctx.packageName})")
             appendLine("Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.DISPLAY}")
             appendLine("Now: ${Format.logDayTime(System.currentTimeMillis())}, ${java.time.ZoneId.systemDefault()}")
             appendLine()
@@ -30,11 +30,21 @@ object Diagnostics {
             appendLine("== Settings ==")
             appendLine("schedule=${p.scheduleEnabled} ${Format.logMinute(p.startMinute)}-${Format.logMinute(p.endMinute)} days=${p.days.sorted().joinToString(",") { it.name.take(3) }}")
             appendLine("mute=${p.useDnd} callsFrom=${p.callsFrom} chosen=${p.chosenContacts.size} contactsPerm=${Callers.hasContactsPermission(ctx)} repeatCallers=${p.repeatCallers} endOnAlarm=${p.endOnAlarm} greyOnSchedule=${p.greyOnSchedule} greyOnManual=${p.greyOnManual} greyTile=${p.greyScreenOn}")
-            appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted()}")
+            appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted().map { "$it:${(p.allowedAppAlerts[it] ?: AppAlert.SILENT).name.lowercase()}" }}")
+            // Messages from: counts and app names only (no contact or group names).
+            appendLine(
+                "messagesFrom=${p.messagesFrom} chosen=${p.messagesChosen.size} alert=${p.messageAlert} " +
+                    "perPerson=${p.messageContactAlerts.values.groupingBy { it.name.lowercase() }.eachCount()} " +
+                    "smsApp=${Messages.defaultSmsApp(ctx)} appsOff=${p.messageAppsOff.sorted()} appsAdded=${p.messageAppsExtra.sorted()} " +
+                    "allowedGroups=${p.allowedGroups.groupingBy { it.pkg }.eachCount()} seenGroups=${p.seenGroups.size}",
+            )
             appendLine("override=${p.overrideMode} until=${fmt(p.overrideUntil)}")
             appendLine()
             appendLine("== Permissions ==")
             appendLine("listener=${setup.listener} dnd=${setup.dnd} exactAlarm=${setup.exactAlarm} battery=${setup.battery} notifications=${setup.postNotifications} usageAccess=${setup.usageAccess} fullScreenCalls=${setup.fullScreenCalls}")
+            appendLine()
+            appendLine("== Do Not Disturb ==")
+            appendLine(Dnd.describe(ctx))
             appendLine()
             appendLine("== Last nights ==")
             for (r in History.read(p).take(14)) {

@@ -2,8 +2,9 @@
 # Build the signed release APK, install it over adb, and pre-grant the special permissions.
 # Usage: scripts/install.sh [--debug] [--play]
 #   (none)          GitHub release build (the owner's real app: don't use for tests)
-#   --debug         GitHub debug build  (…bedtimemode.debug, "Bedtime RW Debug")
-#   --debug --play  Google Play debug build (com.taadee.bedtimemode.debug)
+#   --debug         GitHub debug build  (…bedtimemode.debug, "Bedtime RW+ Debug")
+#   --debug --play  Google Play debug build (io.github.shakmax26.bedtimemode.play.debug)
+# Bedtime RW+ has its own app IDs, so it installs next to the original Bedtime Mode Reworked.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/share/devtools/jdk}"
@@ -11,7 +12,7 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 SVC=app.bedtimemode.BedtimeListenerService
 STORE=github; TYPE=release
 for a in "$@"; do case "$a" in --debug) TYPE=debug ;; --play) STORE=play ;; esac; done
-if [ $STORE = play ]; then PKG=com.taadee.bedtimemode; else PKG=io.github.ivantymoshenko.bedtimemode; fi
+if [ $STORE = play ]; then PKG=io.github.shakmax26.bedtimemode.play; else PKG=io.github.shakmax26.bedtimemode; fi
 [ $TYPE = debug ] && PKG="$PKG.debug"
 VARIANT="${STORE^}${TYPE^}"
 ./gradlew "assemble$VARIANT" --console=plain -q; APK=app/build/outputs/apk/$STORE/$TYPE/app-$STORE-$TYPE.apk
