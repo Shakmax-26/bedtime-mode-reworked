@@ -86,8 +86,8 @@ Android 10+ phone, not just OPPO.
   its text). The app also keeps its own on-device copy of everything it hid for 7 days, so you can
   never miss anything. After each night it checks that everything came back and retries if not.
   If an app removed a notification during the night, you get a copy of it in the morning, with
-  that app's icon as its picture (the copy comes from Bedtime RW+, so some phones still show the
-  moon icon next to it). Messages
+  that app's icon. On Android 13 and later the copy is shown as a one-message conversation, which
+  should let phones like ColorOS draw the app's icon instead of Bedtime RW+'s moon. Messages
   you already read (you had that app open during bedtime) don't come back, and nothing comes back twice.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.
   *(New in RW+)* For each allowed app, choose **Silent**, **Vibrate** or **Sound** (your phone's

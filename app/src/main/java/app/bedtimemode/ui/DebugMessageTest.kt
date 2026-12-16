@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.bedtimemode.BuildConfig
+import app.bedtimemode.LostCopies
 import app.bedtimemode.Prefs
 
 /**
@@ -73,6 +74,19 @@ internal fun DebugMessageTest() {
             }
             Text(
                 "\"In 10 s\": lock the phone after tapping, to hear whether the sound plays.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(
+                onClick = {
+                    LostCopies.postSample(ctx.applicationContext, sender.trim().ifEmpty { "Mom" })
+                    Toast.makeText(ctx, "Posted a sample morning copy", Toast.LENGTH_SHORT).show()
+                },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+                border = BorderStroke(1.dp, ink.copy(alpha = 0.6f)),
+            ) { Text("Sample morning copy") }
+            Text(
+                "Shows how a copy of a notification an app removed overnight looks (WhatsApp's icon if " +
+                    "WhatsApp is installed). Works with bedtime on or off.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

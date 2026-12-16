@@ -9,11 +9,11 @@ Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the ori
 - New switch "Play sound for allowed messages" (on): your notification sound plays for an allowed message even while the phone is muted
 - Apps that can still notify: choose Silent, Vibrate or Sound for each allowed app. Silent (as before) unless you change it. Only notifications that would normally make a sound do: not ongoing ones (music, downloads), not ones the app sends quietly, and not quiet updates
 - Turning bedtime off brings hidden notifications back almost at once (was about a second)
-- Morning copies of notifications an app removed during the night show that app's icon as their picture
+- Morning copies of notifications an app removed during the night show that app's icon. On Android 13 and later they are shown as a one-message conversation, so the app's icon can take the place of the moon
 - "Recent checks" shows what each messaging app reported for the last messages and why they were shown or hidden (no message text)
 - Who wrote is read from the conversation data apps attach for Android, never from the message text, so it works in any language. If the sender or chat can't be identified, the message stays hidden
 - This is now a separate app, "Bedtime RW+", that installs next to the original: its own Do Not Disturb rule ("Bedtime RW+"), Quick Settings tiles ("Bedtime RW+", "Grey RW+") and updates from its own GitHub page
-- Debug builds: a "Test messages" card in Settings → About, and scripts to post fake one-to-one and group messages
+- Debug builds: a "Test messages" card in Settings → About (with a "Sample morning copy" button), and scripts to post fake one-to-one and group messages
 
 ## 1.4.2
 - Times follow your phone's 12/24-hour setting everywhere (time pickers, clock, status notice). Before, the picker was always 24-hour, so "9:30" could end up as 9:30 in the morning
