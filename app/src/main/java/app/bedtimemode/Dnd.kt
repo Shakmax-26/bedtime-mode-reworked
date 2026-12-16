@@ -124,10 +124,21 @@ object Dnd {
                 .allowRepeatCallers(p.repeatCallers)
                 .hideAllVisualEffects()
                 .apply {
+                    // Apps on the phone's own Do Not Disturb exceptions ("apps that can interrupt",
+                    // or a channel set to override Do Not Disturb) would otherwise make their own
+                    // sound and vibration through bedtime, whatever "Apps that can still notify"
+                    // says (Silent / Vibrate / Sound). Seen: Google Tasks set to Silent still
+                    // vibrated (cause unconfirmed; the listener logs why, see noteBreakthrough).
+                    // During bedtime, the app's own list decides. Alarms and calls don't depend on
+                    // this and are unaffected.
+                    val blockExceptions = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                    if (blockExceptions) allowPriorityChannels(false)
                     // Allowed messages must stay in the shade. ColorOS ignores this rule's visual
                     // effects anyway; stock Android would hide them from the list. Everything else
-                    // is hidden by the listener (snoozed), so only the list is kept visible.
-                    if (Messages.inUse(p)) showInNotificationList(true)
+                    // is hidden by the listener (snoozed), so only the list is kept visible. Our
+                    // own status notice stays visible by overriding Do Not Disturb; with that
+                    // blocked above, it needs the list kept visible too.
+                    if (Messages.inUse(p) || blockExceptions) showInNotificationList(true)
                 }
                 .build()
             // The "all" filter takes no policy (the system rejects one).

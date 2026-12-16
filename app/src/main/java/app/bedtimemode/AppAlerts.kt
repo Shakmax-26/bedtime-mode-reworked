@@ -64,4 +64,20 @@ object AppAlerts {
         n.onlyAlertOnce && n.alertedBefore -> false
         else -> true
     }
+
+    /**
+     * Why Do Not Disturb let a notification through, as far as the listener can tell, for the event
+     * log. [category]: Notification.category ("alarm", "reminder"…); [overridesDnd]: its channel may
+     * override Do Not Disturb (the phone's DND exceptions, "apps that can interrupt");
+     * [alarmSound]: its channel plays as an alarm.
+     */
+    fun breakthroughReason(category: String?, overridesDnd: Boolean, alarmSound: Boolean): String = when {
+        overridesDnd -> "it may override do not disturb (on the phone's dnd exceptions)"
+        alarmSound || category == "alarm" -> "it counts as an alarm"
+        category == "reminder" -> "reminders are allowed"
+        category == "event" -> "calendar events are allowed"
+        category == "msg" -> "messages are allowed"
+        category == "call" -> "calls are allowed"
+        else -> "reason unknown"
+    }
 }

@@ -92,7 +92,8 @@ Android 10+ phone, not just OPPO.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.
   *(New in RW+)* For each allowed app, choose **Silent**, **Vibrate** or **Sound** (your phone's
   notification sound, even while muted). Ongoing notifications and anything the app itself keeps
-  quiet stay silent.
+  quiet stay silent. During bedtime this choice wins over the phone's own Do Not Disturb exceptions
+  ("apps that can interrupt", Android 15 and later), so an app on that list stays silent too.
 - 🎨 **Two looks.** *Fancy*: a dark screen with a 24-hour dial you drag to set your bedtime,
   everything in big rounded tiles, and 8 accent colours to choose from. *Classic*: simple Material
   cards. Switch any time.
@@ -215,7 +216,9 @@ Bedtime RW+ updates itself from inside the app (from this repository's releases)
   If you turn bedtime off early, the app ends the snooze right away and everything returns
   almost at once.
 - **Silence:** the app creates its **own Do Not Disturb rule**, called *Bedtime RW+* in
-  your DND schedules. Keep it enabled. Your other DND settings are never touched.
+  your DND schedules. Keep it enabled. Your other DND settings are never touched. When bedtime
+  ends, the rule stays on just until the hidden notifications are back (so they return
+  silently), usually well under a second, then turns off.
 - **Never hidden:** alarms, calls, ongoing notifications (music, navigation, downloads),
   any apps you allow, and messages allowed in *Messages from*.
 - **Bundled chats:** WhatsApp and Telegram put several chats under one "bundle header". Hiding a

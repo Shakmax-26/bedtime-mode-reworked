@@ -1,8 +1,6 @@
 package app.bedtimemode
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import java.time.Instant
 import java.time.ZoneId
@@ -162,12 +160,12 @@ object Bedtime {
             p.appliedActive = false
             RepeatCalls.clear(p)
             Chime.clear(p)
-            // Release held notifications while DND is still on, so they come back silently,
-            // then lift DND a few seconds later.
-            BedtimeListenerService.releasePending(app)
-            Handler(Looper.getMainLooper()).postDelayed({
+            // Release held notifications while DND is still on, so they come back silently, and
+            // lift DND as soon as they are all back (usually well under a second; nothing was
+            // hidden: at once; at most Returns.LIFT_MAX_MS).
+            BedtimeListenerService.releasePending(app) {
                 if (!evaluate(Prefs(app)).active) Dnd.apply(app, Dnd.Effects(mute = false, grey = false))
-            }, 4_000)
+            }
         }
 
         // Also wake up when a repeat call's or a message sound's safety timer runs out, to mute again.

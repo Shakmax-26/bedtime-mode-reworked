@@ -63,4 +63,13 @@ class AppAlertsTest {
         // Not in a bundle: "summary only" doesn't silence it.
         assertTrue(AppAlerts.wouldAlert(plain.copy(groupAlert = GROUP_ALERT_SUMMARY)))
     }
+
+    @Test fun breakthroughReasons() {
+        // A Do Not Disturb exception wins over the category.
+        assertEquals("it may override do not disturb (on the phone's dnd exceptions)", AppAlerts.breakthroughReason("reminder", overridesDnd = true, alarmSound = false))
+        assertEquals("it counts as an alarm", AppAlerts.breakthroughReason("reminder", overridesDnd = false, alarmSound = true))
+        assertEquals("it counts as an alarm", AppAlerts.breakthroughReason("alarm", overridesDnd = false, alarmSound = false))
+        assertEquals("reminders are allowed", AppAlerts.breakthroughReason("reminder", overridesDnd = false, alarmSound = false))
+        assertEquals("reason unknown", AppAlerts.breakthroughReason(null, overridesDnd = false, alarmSound = false))
+    }
 }

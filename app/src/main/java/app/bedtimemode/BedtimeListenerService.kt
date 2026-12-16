@@ -1,6 +1,7 @@
 package app.bedtimemode
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.media.AudioAttributes
@@ -8,6 +9,8 @@ import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.os.Build
 import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
@@ -32,18 +35,24 @@ class BedtimeListenerService : NotificationListenerService() {
         fun component(ctx: Context) = ComponentName(ctx, BedtimeListenerService::class.java)
 
         /**
-         * Bring everything in [Prefs.pendingReturnKeys] back now. If the listener isn't connected,
-         * this happens as soon as it reconnects.
+         * Bring everything in [Prefs.pendingReturnKeys] back now, then run [whenBack] as soon as
+         * it is all in the shade (see [Returns.canLift]). If the listener isn't connected, they
+         * come back as soon as it reconnects, and [whenBack] runs after [Returns.LIFT_MAX_MS].
          */
-        fun releasePending(ctx: Context) {
+        fun releasePending(ctx: Context, whenBack: (() -> Unit)? = null) {
             val svc = instance
             if (svc != null) {
                 svc.release(attempt = 1)
+                whenBack?.let { svc.awaitReturn(SystemClock.uptimeMillis(), 0L, it) }
             } else {
                 EventLog.log(ctx, "release: listener not connected, will retry on reconnect")
                 runCatching { requestRebind(component(ctx)) }
+                whenBack?.let { Handler(Looper.getMainLooper()).postDelayed(it, Returns.LIFT_MAX_MS) }
             }
         }
+
+        /** How often [awaitReturn] looks whether the released notifications are back. */
+        private const val RETURN_POLL_MS = 50L
 
         /** After "hide system notifications" is switched off mid-session, release those now. */
         fun releaseSystem(ctx: Context) {
@@ -158,12 +167,12 @@ class BedtimeListenerService : NotificationListenerService() {
 
     /**
      * "Apps that can still notify" set to Vibrate or Sound: make it although the phone is muted,
-     * if Android would have (see [AppAlerts.wouldAlert]).
+     * if Android would have (see [AppAlerts.wouldAlert]). For every allowed app, notes it when
+     * the app got past Do Not Disturb with its own sound ([noteBreakthrough]).
      */
     private fun alertAllowedApp(sbn: StatusBarNotification, p: Prefs) {
         if (sbn.packageName !in p.allowedPackages) return
-        val mode = p.allowedAppAlerts[sbn.packageName] ?: return
-        if (mode == AppAlert.SILENT) return
+        val mode = p.allowedAppAlerts[sbn.packageName] ?: AppAlert.SILENT
         val n = sbn.notification
         val ranking = runCatching { Ranking().takeIf { currentRanking.getRanking(sbn.key, it) } }.getOrNull()
         val posted = AppAlerts.Posted(
@@ -176,13 +185,46 @@ class BedtimeListenerService : NotificationListenerService() {
             onlyAlertOnce = n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0,
             alertedBefore = sbn.key in appAlerted,
         )
-        if (!AppAlerts.wouldAlert(posted)) return
+        // Alarms included here: they get through Do Not Disturb with their own sound.
+        if (AppAlerts.wouldAlert(posted.copy(callOrAlarm = false))) noteBreakthrough(sbn, ranking, p)
+        if (mode == AppAlert.SILENT || !AppAlerts.wouldAlert(posted)) return
         appAlerted += sbn.key
         Chime.play(this, p, "allowed app ${sbn.packageName}", vibrateOnly = mode == AppAlert.VIBRATE)
     }
 
     /** Allowed-app notifications that already alerted this bedtime (for "alert only once"). */
     private val appAlerted = HashSet<String>()
+
+    /** Allowed apps whose notification got through Do Not Disturb this night (logged once each). */
+    private val brokeThrough = HashSet<String>()
+
+    /**
+     * Do Not Disturb keeps an allowed app's own sound and vibration off; [Chime] plays ours for
+     * Vibrate / Sound. If Android says this notification got through anyway, the app made its own
+     * sound or vibration (so Silent wasn't silent): note why in the event log, once per app and
+     * night, with the phone's Do Not Disturb rules at that moment. No notification text.
+     */
+    private fun noteBreakthrough(sbn: StatusBarNotification, ranking: Ranking?, p: Prefs) {
+        if (ranking == null || !ranking.matchesInterruptionFilter()) return
+        val now = System.currentTimeMillis()
+        // Muting is off, or lifted for a moment on purpose: nothing unexpected.
+        if (!p.useDnd || Chime.chiming(p, now) || RepeatCalls.ringingThrough(p, now)) return
+        if (!brokeThrough.add(sbn.packageName)) return
+        val ch = ranking.channel
+        val why = AppAlerts.breakthroughReason(
+            category = sbn.notification.category,
+            overridesDnd = ch?.canBypassDnd() == true,
+            alarmSound = ch?.audioAttributes?.usage == AudioAttributes.USAGE_ALARM,
+        )
+        val rules = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { getSystemService(NotificationManager::class.java).consolidatedNotificationPolicy.toString() }.getOrNull()
+        } else null
+        EventLog.log(
+            this,
+            "allowed app ${sbn.packageName} got through do not disturb: $why " +
+                "(category ${sbn.notification.category ?: "none"}, channel vibrates=${ch?.shouldVibrate()}); phone's dnd rules now: $rules",
+        )
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         appAlerted.remove(sbn.key)
@@ -216,7 +258,7 @@ class BedtimeListenerService : NotificationListenerService() {
         }
         if (p.sessionStartedAt != messagesSession) {
             messagesSession = p.sessionStartedAt
-            shown.clear(); watched.clear(); lastChimed.clear(); verdicts.clear(); appAlerted.clear()
+            shown.clear(); watched.clear(); lastChimed.clear(); verdicts.clear(); appAlerted.clear(); brokeThrough.clear()
         }
         var any = false
         // Chats first, bundle headers last: a header is only hidden once it's known that none of
@@ -403,6 +445,29 @@ class BedtimeListenerService : NotificationListenerService() {
         resnooze(todo, "notifications (attempt $attempt)", if (attempt == 1) FAST_RETURN_MS else 1_000)
         handler.postDelayed({ release(attempt + 1) }, VERIFY_DELAY_MS)
     }
+
+    /**
+     * After a release: run [then] (lift Do Not Disturb) once the released notifications are back
+     * in the shade, so none of them makes its sound (see [Returns.canLift]). [arrivingSince]: when
+     * none was hidden any more (0 = not yet).
+     */
+    private fun awaitReturn(started: Long, arrivingSince: Long, then: () -> Unit) {
+        val now = SystemClock.uptimeMillis()
+        val p = Prefs(this)
+        // A new night started meanwhile: nothing to wait for ([then] checks that itself).
+        val a = if (p.appliedActive) Returns.Arrival.BACK
+        else Returns.arrival(p.pendingReturnKeys, activeKeys(), snoozedKeys())
+        val since = if (a == Returns.Arrival.ARRIVING) arrivingSince.takeIf { it > 0 } ?: now else 0L
+        if (Returns.canLift(a, now - started, if (since > 0) now - since else 0)) {
+            EventLog.log(this, "do not disturb lifted ${now - started} ms after the release (${a.name.lowercase()})")
+            then()
+            return
+        }
+        handler.postDelayed({ awaitReturn(started, since, then) }, RETURN_POLL_MS)
+    }
+
+    private fun snoozedKeys(): Set<String>? =
+        runCatching { snoozedNotifications?.mapTo(HashSet()) { it.key } }.getOrNull()
 
     // ---------- Ending on alarm ----------
 
