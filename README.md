@@ -92,8 +92,10 @@ Android 10+ phone, not just OPPO.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.
   *(New in RW+)* For each allowed app, choose **Silent**, **Vibrate** or **Sound** (your phone's
   notification sound, even while muted). Ongoing notifications and anything the app itself keeps
-  quiet stay silent. During bedtime this choice wins over the phone's own Do Not Disturb exceptions
-  ("apps that can interrupt", Android 15 and later), so an app on that list stays silent too.
+  quiet stay silent. An app on your phone's own Do Not Disturb exceptions ("apps that can
+  interrupt", or *Override Do Not Disturb* in its notification settings) makes its own sound or
+  vibration whatever you choose here: remove it from that list to keep it quiet. (Bedtime's rule
+  asks Android 15 and later to ignore that list, but ColorOS doesn't follow it.)
 - 🎨 **Two looks.** *Fancy*: a dark screen with a 24-hour dial you drag to set your bedtime,
   everything in big rounded tiles, and 8 accent colours to choose from. *Classic*: simple Material
   cards. Switch any time.
@@ -280,6 +282,7 @@ alarm goes off, and at the wake-up time on days without one.
 | Stops working overnight | Allow unrestricted battery / background activity; lock the app in Recents |
 | Phone still makes sounds | Check *Silence with Do Not Disturb* is on, and that *Bedtime RW+* is enabled in DND schedules |
 | Two bedtime modes fighting | Turn off the system Bedtime (Digital Wellbeing → Bedtime mode → routine: *None*), and the original Bedtime Mode Reworked's schedule if it's installed |
+| An allowed app set to *Silent* still vibrates or rings | It is on the phone's own Do Not Disturb exceptions. Take it off: in its notification settings turn off *Override Do Not Disturb*, or remove it from Do Not Disturb's allowed apps. The diagnostic log names the app ("got through do not disturb") |
 | An allowed message stayed hidden | Settings → Sound → Messages from → *Recent checks* shows what its app reported and why |
 
 Found a bug? [Open an issue](../../issues). Include your phone model and Android/OS version, and

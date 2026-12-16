@@ -42,6 +42,9 @@ object Diagnostics {
             appendLine("== Permissions ==")
             appendLine("listener=${setup.listener} dnd=${setup.dnd} exactAlarm=${setup.exactAlarm} battery=${setup.battery} notifications=${setup.postNotifications} usageAccess=${setup.usageAccess} fullScreenCalls=${setup.fullScreenCalls}")
             appendLine()
+            appendLine("== Do Not Disturb ==")
+            appendLine(Dnd.describe(ctx))
+            appendLine()
             appendLine("== Last nights ==")
             for (r in History.read(p).take(14)) {
                 append("${Format.logDayTime(r.start)} -> ${Format.logDayTime(r.end)}: ${r.held} hidden, ${r.returned} back")
