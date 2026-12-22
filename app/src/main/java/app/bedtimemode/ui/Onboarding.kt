@@ -71,7 +71,10 @@ fun Onboarding(onDone: () -> Unit) {
 
     // "Alarms & reminders" is granted at install in the GitHub build; only ask when it's missing
     // (Google Play build). Decided once so the step list doesn't shift while it's being granted.
-    val steps = remember { Step.entries.filter { it != Step.ALARMS || !Alarms.canExact(ctx) } }
+    // Usage access is only needed when "Always bring everything back" is off.
+    val steps = remember {
+        Step.entries.filter { (it != Step.ALARMS || !Alarms.canExact(ctx)) && (it != Step.USAGE || !prefs.bringBackOpened) }
+    }
     val n = { s: Step -> steps.indexOf(s) }
     val step = steps[stepIndex]
     val next: () -> Unit = {
@@ -291,7 +294,7 @@ fun UsageAccessPrompt(blocked: Boolean) {
         onPauseOrDispose { }
     }
     val later = System.currentTimeMillis() - prefs.usageAskLaterAt < app.bedtimemode.Updater.REMIND_EVERY
-    if (blocked || granted || hidden || later || !prefs.onboardingDone) return
+    if (blocked || granted || hidden || later || !prefs.onboardingDone || prefs.bringBackOpened) return
     val notNow = {
         prefs.usageAskLaterAt = System.currentTimeMillis()
         hidden = true

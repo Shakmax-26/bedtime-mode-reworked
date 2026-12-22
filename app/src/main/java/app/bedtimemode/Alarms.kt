@@ -24,6 +24,11 @@ object Alarms {
         return info.triggerTime
     }
 
+    /** The app that set the phone's next alarm (the clock app), or null if none / it's ours. */
+    fun clockApp(ctx: Context): String? = runCatching {
+        ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.showIntent?.creatorPackage
+    }.getOrNull()?.takeIf { it != ctx.packageName }
+
     fun canExact(ctx: Context): Boolean {
         val am = ctx.getSystemService(AlarmManager::class.java)
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()

@@ -30,6 +30,7 @@ class BedtimeTileService : TileService() {
         tile.subtitle = when {
             st.active && st.endsAt == Bedtime.FOREVER -> "On"
             st.active && st.endsAt != null -> "Until ${Format.time(st.endsAt)}"
+            st.waiting -> "Waiting for charger"
             st.nextStartAt != null -> "From ${Format.dayTime(st.nextStartAt)}"
             else -> "Off"
         }

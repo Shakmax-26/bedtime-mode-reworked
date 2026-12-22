@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.shakmax26.bedtimemode"
         minSdk = 29
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.5.0"
+        versionCode = 14
+        versionName = "1.5.1"
         // GitHub repo used for in-app update checks (owner/name).
         buildConfigField("String", "GITHUB_REPO", "\"Shakmax-26/bedtime-mode-reworked\"")
     }

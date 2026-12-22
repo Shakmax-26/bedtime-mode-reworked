@@ -2,6 +2,16 @@
 
 Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the original app's.
 
+## 1.5.1
+- Fixed: real notifications could be missing in the morning. Opening an app during bedtime (Gmail, for example) makes it withdraw all of its hidden notifications, and Android then can't bring them back. Bedtime RW+ took that as "already read" and gave you nothing for them. Now you get a copy of every one
+- New "Always bring everything back" switch (Settings → What to hide), on by default. Turn it off if you don't want copies from apps you opened during bedtime. The "Usage access" permission is only needed when it's off
+- Those copies now appear about 4 seconds after bedtime ends instead of 45, and show the newest message of a chat instead of the first one
+- Several emails whose text Android hides from other apps (one-time codes and similar) are no longer taken for the same one, so each gets its own copy
+- Notices that are simply over (charging complete, a finished download, "alarm will ring soon") no longer get a copy
+- History shows for each withdrawn notification whether you got a copy and, if not, why
+- New: "Only while charging" (in the schedule settings, off by default), from the original app's version 1.5. Bedtime starts when you plug in during your bedtime hours and runs until you unplug, even past wake-up time. Unplugging for less than 10 seconds doesn't count, and a night with the charger unplugged in between stays one night in History. It needs "Turn on automatically"
+- License: the charging feature is by Ivan Tymoshenko under the PolyForm Noncommercial License 1.0.0 (https://polyformproject.org/licenses/noncommercial/1.0.0), so from this version Bedtime RW+ is free for noncommercial use only. Required Notice: Copyright (c) 2026 Ivan Tymoshenko (https://github.com/IvanTymoshenko/bedtime-mode-reworked)
+
 ## 1.5.0
 - New: "Messages from" (Settings → Sound, under Calls from). Messages from the people you pick still show in the notification shade during bedtime: Nobody, Starred contacts, Chosen contacts, All contacts, or Same as calls. Nobody until you pick, so updating changes nothing
 - Works for your phone's default SMS app, WhatsApp, WhatsApp Business, Telegram (and Telegram X, Nekogram, Plus, Nagram, Cherrygram, OwlGram), Signal and Molly, each with its own switch, and any other app you add

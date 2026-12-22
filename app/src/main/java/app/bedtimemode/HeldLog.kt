@@ -6,7 +6,11 @@ import android.service.notification.StatusBarNotification
 import org.json.JSONObject
 import java.io.File
 
-/** [noCopy]: a group summary or a media player, never worth a morning copy (see [LostCopies]). */
+/**
+ * [noCopy]: a group summary or a media player, never worth a morning copy (see [LostCopies]).
+ * [status]: a status notice that ends by itself (charging, a download, an upcoming alarm), see
+ * [HeldLog.isStatus].
+ */
 data class HeldItem(
     val time: Long,
     val pkg: String,
@@ -14,6 +18,7 @@ data class HeldItem(
     val text: String,
     val key: String = "",
     val noCopy: Boolean = false,
+    val status: Boolean = false,
 )
 
 /**
@@ -35,13 +40,27 @@ object HeldLog {
         return Triple(sbn.packageName, title.take(200), text.take(1000))
     }
 
-    @Synchronized
-    fun add(ctx: Context, sbn: StatusBarNotification) {
+    /** [sbn] as it is kept here, or null if it has no words of its own. */
+    fun itemOf(ctx: Context, sbn: StatusBarNotification, time: Long): HeldItem? {
         val (_, title, text) = identity(sbn)
         // Group summaries usually have no content of their own; their children are logged.
-        if (title.isBlank() && text.isBlank()) return
-        val line = HeldItem(System.currentTimeMillis(), sbn.packageName, title, text, sbn.key, isNoCopy(sbn))
-            .toJson()
+        if (title.isBlank() && text.isBlank()) return null
+        val n = sbn.notification
+        return HeldItem(
+            time, sbn.packageName, title, text, sbn.key, isNoCopy(sbn),
+            status = isStatus(
+                pkg = sbn.packageName,
+                category = n.category,
+                progress = n.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 ||
+                    n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
+                clockApp = Alarms.clockApp(ctx),
+            ),
+        )
+    }
+
+    @Synchronized
+    fun add(ctx: Context, sbn: StatusBarNotification) {
+        val line = itemOf(ctx, sbn, System.currentTimeMillis())?.toJson() ?: return
         runCatching { file(ctx).appendText(line + "\n") }
     }
 
@@ -53,7 +72,10 @@ object HeldLog {
         val items = f.readLines().mapNotNull { l ->
             runCatching {
                 val o = JSONObject(l)
-                HeldItem(o.getLong("t"), o.getString("p"), o.optString("ti"), o.optString("tx"), o.optString("k"), o.optBoolean("nc"))
+                HeldItem(
+                    o.getLong("t"), o.getString("p"), o.optString("ti"), o.optString("tx"), o.optString("k"), o.optBoolean("nc"),
+                    status = o.optBoolean("st"),
+                )
             }.getOrNull()
         }.filter { it.time >= cutoff }
         val kept = items.takeLast(MAX)
@@ -64,7 +86,31 @@ object HeldLog {
     }
 
     private fun HeldItem.toJson() = JSONObject().put("t", time).put("p", pkg).put("k", key).put("ti", title).put("tx", text)
-        .apply { if (noCopy) put("nc", true) }.toString()
+        .apply {
+            if (noCopy) put("nc", true)
+            if (status) put("st", true)
+        }.toString()
+
+    /**
+     * Categories of a running task, not something to read later. Deliberately short: apps choose
+     * their category freely, and one that might be a real alert (status, service, alarm, system;
+     * think of a baby monitor or a doorbell) must not be dropped.
+     */
+    private val STATUS_CATEGORIES = setOf(
+        Notification.CATEGORY_PROGRESS, Notification.CATEGORY_NAVIGATION,
+        // CATEGORY_STOPWATCH, _LOCATION_SHARING, _WORKOUT (Android 11+ names; same text on 10).
+        "stopwatch", "location_sharing", "workout",
+    )
+
+    /**
+     * Pure. A status notice: it tells how something is going and is gone once it's over, like
+     * "Charging complete" (System UI), "Updating offline maps 0%" (a progress bar) or the clock's
+     * "Alarm will ring soon" ([clockApp]: the app that set the next alarm). If its app removed it
+     * during the night, it no longer applies, so it gets no morning copy.
+     */
+    internal fun isStatus(pkg: String, category: String?, progress: Boolean, clockApp: String?): Boolean =
+        pkg == "android" || pkg == "com.android.systemui" || pkg == clockApp ||
+            progress || category in STATUS_CATEGORIES
 
     /**
      * Group summaries repeat the messages under them (a copy of both = duplicates), and media

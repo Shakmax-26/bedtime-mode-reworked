@@ -14,7 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.bedtimemode.Alarms
 import app.bedtimemode.AppAlert
 import app.bedtimemode.Bedtime
@@ -54,12 +57,14 @@ internal data class UiState(
     val allowedGroupCount: Int,
     val messagesInUse: Boolean,
     val messageAlert: AppAlert,
+    val whileCharging: Boolean,
     val endOnAlarm: Boolean,
     val nextAlarm: Long?,
     val greyOnSchedule: Boolean,
     val greyOnManual: Boolean,
     val hideExisting: Boolean,
     val hideSystem: Boolean,
+    val bringBackOpened: Boolean,
     val showStatusNotification: Boolean,
     val showHiddenCount: Boolean,
     val allowedCount: Int,
@@ -92,12 +97,14 @@ private fun readStateNow(ctx: Context, p: Prefs) = UiState(
     allowedGroupCount = p.allowedGroups.size,
     messagesInUse = Messages.inUse(p),
     messageAlert = p.messageAlert,
+    whileCharging = p.whileCharging,
     endOnAlarm = p.endOnAlarm,
     nextAlarm = Alarms.nextUserAlarm(ctx),
     greyOnSchedule = p.greyOnSchedule,
     greyOnManual = p.greyOnManual,
     hideExisting = p.hideExisting,
     hideSystem = p.hideSystem,
+    bringBackOpened = p.bringBackOpened,
     showStatusNotification = p.showStatusNotification,
     showHiddenCount = p.showHiddenCount,
     allowedCount = p.allowedPackages.size,
@@ -131,9 +138,13 @@ internal fun rememberUiState(prefs: Prefs): UiState {
         tick++
         onPauseOrDispose { }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000); tick++
+    // Refresh the clock every 30 s, only while the app is on the screen.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(30_000); tick++
+            }
         }
     }
     return remember(tick) { readState(ctx, prefs) }

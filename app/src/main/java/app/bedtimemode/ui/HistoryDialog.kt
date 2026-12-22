@@ -30,6 +30,7 @@ import app.bedtimemode.Format
 import app.bedtimemode.HeldItem
 import app.bedtimemode.HeldLog
 import app.bedtimemode.History
+import app.bedtimemode.LostCopies
 import app.bedtimemode.SessionRecord
 
 /** One finished session: times, counts, apps. Tap for the per-app breakdown. */
@@ -37,8 +38,7 @@ import app.bedtimemode.SessionRecord
 internal fun SessionRow(ctx: Context, r: SessionRecord, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp)) {
         Text("${Format.dayTime(r.start)} → ${Format.dayTime(r.end)}", style = MaterialTheme.typography.bodyLarge)
-        val back = if (r.held == 0) "" else " · ${r.returned} of ${r.held} back in shade"
-        Text("${r.held} hidden$back", style = MaterialTheme.typography.bodyMedium)
+        Text("${r.held} hidden${backText(r)}", style = MaterialTheme.typography.bodyMedium)
         if (r.apps.isNotEmpty()) {
             Text(
                 appsSummary(ctx, r.apps),
@@ -47,6 +47,17 @@ internal fun SessionRow(ctx: Context, r: SessionRecord, onClick: () -> Unit) {
                 maxLines = 2,
             )
         }
+    }
+}
+
+/** " · 28 back · 8 as copies", or nothing if nothing was hidden. */
+internal fun backText(r: SessionRecord): String {
+    if (r.held == 0) return ""
+    val copies = r.outcomes.values.count { it == LostCopies.COPIED }
+    return " · ${r.returned} back" + when (copies) {
+        0 -> ""
+        1 -> " · 1 as a copy"
+        else -> " · $copies as copies"
     }
 }
 
@@ -92,7 +103,7 @@ fun SessionDetailDialog(r: SessionRecord, onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(
-                    "${r.held} hidden · ${r.returned} back in shade",
+                    "${r.held} hidden${backText(r)}",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
@@ -107,17 +118,19 @@ fun SessionDetailDialog(r: SessionRecord, onDismiss: () -> Unit) {
                     if (r.missing.isNotEmpty()) {
                         item {
                             Text(
-                                "Didn't come back (${r.missing.size})",
+                                "Taken back by their app (${r.missing.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(top = 12.dp),
                             )
                             Text(
-                                "Usually because the app removed them, for example after you read them on another device.",
+                                "While these were hidden, their apps withdrew them, for example because you opened the app " +
+                                    "or read the message on another device. Android can't show the original again then, so " +
+                                    "you get a copy instead.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        items(r.missing) { key -> MissingRow(ctx, key, logged[key]) }
+                        items(r.missing) { key -> MissingRow(ctx, key, logged[key], r.outcomes[key]) }
                     }
                 }
             }
@@ -126,15 +139,34 @@ fun SessionDetailDialog(r: SessionRecord, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun MissingRow(ctx: Context, key: String, item: HeldItem?) {
+private fun MissingRow(ctx: Context, key: String, item: HeldItem?, outcome: String?) {
     val pkg = item?.pkg ?: History.pkgOf(key)
+    val app = appLabel(ctx, pkg)
     Column(Modifier.fillMaxWidth().clickable { openApp(ctx, pkg) }.padding(vertical = 8.dp)) {
-        Text(appLabel(ctx, pkg), style = MaterialTheme.typography.labelLarge)
+        Text(app, style = MaterialTheme.typography.labelLarge)
         val line = listOfNotNull(item?.title?.ifBlank { null }, item?.text?.ifBlank { null }).joinToString(": ")
         if (line.isNotEmpty()) {
             Text(line, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        outcomeText(outcome, app)?.let { (text, copied) ->
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
+}
+
+/** What became of a notification that didn't come back, in words; and whether it was copied. */
+internal fun outcomeText(outcome: String?, app: String): Pair<String, Boolean>? = when (outcome) {
+    LostCopies.COPIED -> "A copy was put back" to true
+    LostCopies.Skip.STATUS.name -> "No copy: a status notice that was over" to false
+    LostCopies.Skip.OPENED.name -> "No copy: you opened $app after it arrived" to false
+    LostCopies.Skip.BACK.name -> "No copy: the same one is back" to false
+    LostCopies.Skip.DUPLICATE.name -> "No copy: same as another copy" to false
+    LostCopies.Skip.SUMMARY_OR_MEDIA.name -> "No copy: a group header or music player" to false
+    else -> null
 }
 
 private fun openApp(ctx: Context, pkg: String) {

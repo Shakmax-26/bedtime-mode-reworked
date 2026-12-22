@@ -92,7 +92,7 @@ fun FancyScreen(showUpdate: Boolean = false, onUpdateShown: () -> Unit = {}) {
                 if (!setupOk) SetupNeededTile { showSettings = true }
             }
             val hero: @Composable () -> Unit = {
-                HeroTile(s, prefs, onToggle = { Bedtime.toggle(ctx) }, onCommit = scheduleChanged)
+                HeroTile(s, prefs, onToggle = { Bedtime.toggle(ctx) }, onPauseTonight = { Bedtime.stopNow(ctx) }, onCommit = scheduleChanged)
             }
             val schedule: @Composable () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

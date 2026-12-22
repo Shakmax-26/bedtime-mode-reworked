@@ -137,10 +137,13 @@ private fun StatusCard(s: UiState, ctx: Context, onToggle: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             val detail = when {
+                st.active && st.endsAt == Bedtime.FOREVER && !st.manual ->
+                    "Stays on until you unplug the charger · ${s.heldApps.values.sum()} hidden so far"
                 st.active && st.endsAt == Bedtime.FOREVER ->
                     "Turned on manually — stays on until you turn it off · ${s.heldApps.values.sum()} hidden so far"
                 st.active && st.endsAt != null ->
                     "Notifications hidden until ${Format.time(st.endsAt)} · ${s.heldApps.values.sum()} hidden so far"
+                st.waiting -> "Waiting for the charger. Plug in to start bedtime."
                 st.nextStartAt != null ->
                     (if (st.manual) "Paused. " else "") + "Next bedtime: ${Format.dayTime(st.nextStartAt)}"
                 else -> "No upcoming bedtime scheduled"
@@ -152,7 +155,8 @@ private fun StatusCard(s: UiState, ctx: Context, onToggle: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onToggle) { Text(if (st.active) "Turn off" else "Turn on now") }
-                TextButton(onClick = { Setup.requestAddTile(ctx) }) { Text("Add Quick Settings tile") }
+                if (st.waiting) TextButton(onClick = { Bedtime.stopNow(ctx) }) { Text("Turn off for tonight") }
+                else TextButton(onClick = { Setup.requestAddTile(ctx) }) { Text("Add Quick Settings tile") }
             }
         }
     }
@@ -183,6 +187,7 @@ private fun ScheduleCard(s: UiState, ctx: Context, p: Prefs, settingsChanged: ()
                 )
             }
         }
+        WhileChargingRow(s, p, settingsChanged)
         EndOnAlarmRow(s, p, settingsChanged)
     }
 }

@@ -12,6 +12,8 @@ data class SessionRecord(
     val apps: Map<String, Int>,
     /** Keys that never came back to the shade (see [Returns.lost]). */
     val missing: List<String> = emptyList(),
+    /** For [missing] keys: [LostCopies.COPIED] or why there was no copy ([LostCopies.Skip] name). */
+    val outcomes: Map<String, String> = emptyMap(),
 )
 
 /** Finished sessions, newest first, so the user can see what was hidden and what came back. */
@@ -30,6 +32,7 @@ object History {
             val o = arr.getJSONObject(i)
             val appsObj = o.optJSONObject("apps") ?: JSONObject()
             val missing = o.optJSONArray("missing") ?: JSONArray()
+            val outcomes = o.optJSONObject("outcomes") ?: JSONObject()
             SessionRecord(
                 start = o.getLong("start"),
                 end = o.getLong("end"),
@@ -37,6 +40,7 @@ object History {
                 returned = o.optInt("returned"),
                 apps = appsObj.keys().asSequence().associateWith { appsObj.getInt(it) },
                 missing = (0 until missing.length()).map { missing.getString(it) },
+                outcomes = outcomes.keys().asSequence().associateWith { outcomes.getString(it) },
             )
         }
     }.getOrDefault(emptyList())
@@ -51,7 +55,8 @@ object History {
                     .put("held", r.held)
                     .put("returned", r.returned)
                     .put("apps", JSONObject(r.apps))
-                    .put("missing", JSONArray(r.missing)),
+                    .put("missing", JSONArray(r.missing))
+                    .apply { if (r.outcomes.isNotEmpty()) put("outcomes", JSONObject(r.outcomes)) },
             )
         }
         p.historyJson = arr.toString()

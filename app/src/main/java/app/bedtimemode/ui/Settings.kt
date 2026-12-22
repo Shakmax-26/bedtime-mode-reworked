@@ -42,7 +42,7 @@ import app.bedtimemode.Setup
  */
 
 internal fun setupOk(s: UiState) =
-    s.setup.let { it.listener && it.dnd && it.exactAlarm && it.battery && it.postNotifications && it.usageAccess } &&
+    s.setup.let { it.listener && it.dnd && it.exactAlarm && it.battery && it.postNotifications && (it.usageAccess || s.bringBackOpened) } &&
         s.listenerConnected && (s.setup.fullScreenCalls || !callsRing(s))
 
 /** Some calls may ring through bedtime, so the call screen should be allowed to show. */
@@ -188,6 +188,24 @@ internal fun EndOnAlarmRow(s: UiState, p: Prefs, changed: () -> Unit) {
     }
 }
 
+/**
+ * "Only while charging" (from Bedtime Mode Reworked 1.5): the schedule only runs on the charger;
+ * turning bedtime on by hand doesn't need it.
+ */
+@Composable
+internal fun WhileChargingRow(s: UiState, p: Prefs, changed: () -> Unit) {
+    val sub = if (!s.scheduleEnabled) {
+        "Needs \"Turn on automatically\": then plugging in during your bedtime hours starts it, unplugging ends it"
+    } else {
+        "Starts when you plug in during your bedtime hours and runs until you unplug, even past wake-up time. " +
+            "Unplugging for less than 10 seconds doesn't count"
+    }
+    SwitchRow("Only while charging", sub, s.whileCharging) {
+        // A manual on/off made for one mode would never end in the other one.
+        p.whileCharging = it; p.clearOverride(); changed()
+    }
+}
+
 /** Black & white screen, separately for scheduled nights and for turning it on by hand. */
 @Composable
 internal fun ScreenCard(s: UiState, p: Prefs, ctx: Context) {
@@ -220,6 +238,12 @@ internal fun HideCard(s: UiState, p: Prefs, ctx: Context, changed: () -> Unit, o
             if (!it) BedtimeListenerService.releaseSystem(ctx)
             changed()
         }
+        SwitchRow(
+            "Always bring everything back",
+            if (s.bringBackOpened) "Also from apps you opened during bedtime, so nothing gets lost"
+            else "Messages from apps you opened during bedtime count as read and may not come back",
+            s.bringBackOpened,
+        ) { p.bringBackOpened = it; changed() }
         LinkRow("Apps that can still notify", if (s.allowedCount == 0) "None" else "${s.allowedCount}", onApps)
     }
 }
@@ -267,7 +291,10 @@ internal fun PermissionsCard(s: UiState, ctx: Context) {
         PermissionRow("Alarms & reminders", "To start and stop on time", su.exactAlarm) { Setup.openExactAlarmSettings(ctx) }
         PermissionRow("Notifications", "For the \"Bedtime is on\" notice", su.postNotifications) { Setup.openAppNotificationSettings(ctx) }
         PermissionRow("No battery limits", "So it keeps running at night", su.battery) { Setup.requestBatteryExemption(ctx) }
-        PermissionRow("Usage access", "So messages you already read don't come back", su.usageAccess) { Setup.openUsageAccessSettings(ctx) }
+        // Only used to tell which apps were opened, so not needed when everything comes back.
+        if (!s.bringBackOpened) {
+            PermissionRow("Usage access", "So messages you already read don't come back", su.usageAccess) { Setup.openUsageAccessSettings(ctx) }
+        }
         if (callsRing(s)) {
             PermissionRow("Full-screen calls", "So allowed calls show the call screen on a locked phone", su.fullScreenCalls) {
                 Setup.openFullScreenCallSettings(ctx)

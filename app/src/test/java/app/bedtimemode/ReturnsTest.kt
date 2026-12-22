@@ -38,4 +38,11 @@ class ReturnsTest {
         assertTrue(Returns.canLift(Arrival.HIDDEN, waitedMs = Returns.LIFT_MAX_MS, arrivingMs = 0))
         assertTrue(Returns.canLift(Arrival.ARRIVING, waitedMs = Returns.LIFT_MAX_MS, arrivingMs = 0))
     }
+
+    @Test fun goneOnceAndroidHidesNoneOfThem() {
+        assertTrue(Returns.gone(setOf("a", "b"), emptySet()))
+        assertTrue(Returns.gone(setOf("a", "b"), setOf("other")))
+        assertFalse(Returns.gone(setOf("a", "b"), setOf("b")))
+        assertFalse(Returns.gone(setOf("a"), null)) // can't tell: keep trying
+    }
 }
