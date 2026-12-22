@@ -1,6 +1,7 @@
 package app.bedtimemode
 
 import android.content.Context
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
@@ -35,7 +36,34 @@ object Returns {
         // Hidden again after a charger break: it's already in the log.
         if (sbn.key !in p.nightKeys || sbn.postTime >= p.sessionStartedAt) HeldLog.add(ctx, sbn)
         LostCopies.remember(sbn)
-        EventLog.log(ctx, "held ${sbn.key} for ${snoozeMs / 1000}s")
+        EventLog.log(ctx, "held ${sbn.key} for ${snoozeMs / 1000}s (${HeldLog.traits(ctx, sbn)})")
+    }
+
+    /**
+     * Pure: whether a notification that just left the shade was seen by the user: tapped, swiped
+     * away or cleared by them, or an allowed message that was showing ([shown]). Not when its app
+     * withdrew it otherwise: that can happen in the instant before it is hidden.
+     */
+    fun seenByUser(reason: Int, shown: Boolean): Boolean = when (reason) {
+        NotificationListenerService.REASON_SNOOZED -> false // hidden by us
+        NotificationListenerService.REASON_CLICK,
+        NotificationListenerService.REASON_CANCEL,
+        NotificationListenerService.REASON_CANCEL_ALL -> true
+        else -> shown
+    }
+
+    /** The user dealt with [key] themselves: it needs no bringing back and no copy. */
+    fun seen(ctx: Context, p: Prefs, key: String) {
+        val held = p.heldKeys
+        val pending = p.pendingReturnKeys
+        if (key !in held && key !in pending) return
+        if (key in held) p.heldKeys = held - key
+        if (key in pending) {
+            p.pendingReturnKeys = pending - key
+            if (!p.appliedActive) History.updateLatest(p) { it.copy(returned = it.returned + 1) }
+        }
+        LostCopies.forget(key)
+        EventLog.log(ctx, "opened or dismissed by you, no copy needed: $key")
     }
 
     /**

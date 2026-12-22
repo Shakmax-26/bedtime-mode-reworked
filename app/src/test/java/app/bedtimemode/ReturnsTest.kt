@@ -1,5 +1,6 @@
 package app.bedtimemode
 
+import android.service.notification.NotificationListenerService
 import app.bedtimemode.Returns.Arrival
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,5 +45,18 @@ class ReturnsTest {
         assertTrue(Returns.gone(setOf("a", "b"), setOf("other")))
         assertFalse(Returns.gone(setOf("a", "b"), setOf("b")))
         assertFalse(Returns.gone(setOf("a"), null)) // can't tell: keep trying
+    }
+
+    @Test fun whatTheUserDealtWithNeedsNoCopy() {
+        assertTrue(Returns.seenByUser(NotificationListenerService.REASON_CLICK, shown = false))
+        assertTrue(Returns.seenByUser(NotificationListenerService.REASON_CANCEL, shown = false))
+        assertTrue(Returns.seenByUser(NotificationListenerService.REASON_CANCEL_ALL, shown = false))
+        // An allowed message that was showing: its app cleared it when it was opened.
+        assertTrue(Returns.seenByUser(NotificationListenerService.REASON_APP_CANCEL, shown = true))
+    }
+
+    @Test fun hiddenOrWithdrawnUnseenStillCounts() {
+        assertFalse(Returns.seenByUser(NotificationListenerService.REASON_SNOOZED, shown = true))
+        assertFalse(Returns.seenByUser(NotificationListenerService.REASON_APP_CANCEL, shown = false))
     }
 }

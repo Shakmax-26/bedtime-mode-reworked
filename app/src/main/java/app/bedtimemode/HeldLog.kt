@@ -48,14 +48,31 @@ object HeldLog {
         val n = sbn.notification
         return HeldItem(
             time, sbn.packageName, title, text, sbn.key, isNoCopy(sbn),
-            status = isStatus(
-                pkg = sbn.packageName,
-                category = n.category,
-                progress = n.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 ||
-                    n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false),
-                clockApp = Alarms.clockApp(ctx),
-            ),
+            status = isStatus(sbn.packageName, n.category, showsProgress(n), text, clockApps(ctx, sbn)),
         )
+    }
+
+    private fun clockApps(ctx: Context, sbn: StatusBarNotification): Set<String> =
+        // Debug builds: the test notification that plays the clock's part (see ReturnTest).
+        if (BuildConfig.DEBUG && sbn.notification.extras.getBoolean(ReturnTest.AS_CLOCK)) setOf(sbn.packageName)
+        else Alarms.clockApps(ctx)
+
+    /** A progress bar, a running timer, or Android 16's "live update" progress. */
+    private fun showsProgress(n: Notification): Boolean =
+        n.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 ||
+            n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false) ||
+            n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) ||
+            n.extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("ProgressStyle") == true
+
+    /** For the event log: what kind of notification it is, without any of its text. */
+    fun traits(ctx: Context, sbn: StatusBarNotification): String {
+        val n = sbn.notification
+        return listOfNotNull(
+            n.category ?: "no category",
+            "progress".takeIf { showsProgress(n) },
+            "expires in ${n.timeoutAfter / 1000}s".takeIf { n.timeoutAfter > 0 },
+            "status notice".takeIf { itemOf(ctx, sbn, 0L)?.status == true },
+        ).joinToString()
     }
 
     @Synchronized
@@ -104,13 +121,16 @@ object HeldLog {
 
     /**
      * Pure. A status notice: it tells how something is going and is gone once it's over, like
-     * "Charging complete" (System UI), "Updating offline maps 0%" (a progress bar) or the clock's
-     * "Alarm will ring soon" ([clockApp]: the app that set the next alarm). If its app removed it
-     * during the night, it no longer applies, so it gets no morning copy.
+     * "Charging complete" (System UI), "Updating offline maps: Home • 0%" (a progress bar, or a
+     * percentage standing on its own) or anything from a clock app ("Alarm will ring soon"). If
+     * its app removed it during the night, it no longer applies, so it gets no morning copy.
      */
-    internal fun isStatus(pkg: String, category: String?, progress: Boolean, clockApp: String?): Boolean =
-        pkg == "android" || pkg == "com.android.systemui" || pkg == clockApp ||
-            progress || category in STATUS_CATEGORIES
+    internal fun isStatus(pkg: String, category: String?, progress: Boolean, text: String, clockApps: Set<String>): Boolean =
+        pkg == "android" || pkg == "com.android.systemui" || pkg in clockApps ||
+            progress || category in STATUS_CATEGORIES || PERCENT_DONE.containsMatchIn(text)
+
+    /** "45%" or "Home • 45%", but not "Your doorbell's battery is at 10%". */
+    private val PERCENT_DONE = Regex("""(^|[•·|–-]\s*)\d{1,3}\s?%$""")
 
     /**
      * Group summaries repeat the messages under them (a copy of both = duplicates), and media

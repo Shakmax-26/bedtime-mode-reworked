@@ -65,16 +65,20 @@ class LostCopiesTest {
     }
 
     @Test fun whatCountsAsAStatusNotice() {
-        fun status(pkg: String = "com.example", category: String? = null, progress: Boolean = false, clock: String? = null) =
-            HeldLog.isStatus(pkg, category, progress, clock)
+        fun status(pkg: String = "com.example", category: String? = null, progress: Boolean = false, text: String = "", clocks: Set<String> = emptySet()) =
+            HeldLog.isStatus(pkg, category, progress, text, clocks)
         assertTrue(status(pkg = "com.android.systemui"))
         assertTrue(status(progress = true))
         assertTrue(status(category = "progress"))
         assertTrue(status(category = "navigation"))
-        assertTrue(status(pkg = "com.oneplus.deskclock", clock = "com.oneplus.deskclock"))
-        assertFalse(status(pkg = "com.whatsapp", category = "msg", clock = "com.oneplus.deskclock"))
+        assertTrue(status(pkg = "com.oneplus.deskclock", clocks = setOf("com.oneplus.deskclock")))
+        assertFalse(status(pkg = "com.whatsapp", category = "msg", clocks = setOf("com.oneplus.deskclock")))
         assertFalse(status(pkg = "com.google.android.gm", category = "email"))
         assertFalse(status(pkg = "com.google.android.apps.tasks", category = "reminder"))
+        assertTrue(status(pkg = "com.google.android.apps.maps", text = "Home • 0%"))
+        assertTrue(status(text = "45 %"))
+        assertFalse(status(pkg = "com.ringapp", text = "Your Front Door's battery is at 10%"))
+        assertFalse(status(text = "Everything 50% off today"))
         // Might be a real alert (baby monitor, doorbell): never dropped.
         for (c in listOf("status", "service", "alarm", "sys", "event")) assertFalse(c, status(pkg = "com.nanit.baby", category = c))
     }

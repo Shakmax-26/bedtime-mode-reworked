@@ -262,6 +262,7 @@ fun AboutCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            DebugReturnTest()
             DebugMessageTest()
             // GitHub build only: Google Play gets no donation link.
             if (BuildConfig.DONATE) DonateCard(onClick = { openUrl(ctx, DONATE_URL) })

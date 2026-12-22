@@ -91,7 +91,8 @@ Android 10+ phone, not just OPPO.
   never miss anything. After each night it checks that everything came back and retries if not.
   If an app withdrew a notification during the night (Gmail does that with all of its own as soon
   as you open it), Android can't bring it back, so you get a copy with that app's icon a few
-  seconds after bedtime ends. On Android 13 and later the copy is shown as a one-message conversation, which
+  seconds after bedtime ends. Notifications you tapped or swiped away yourself, and notices that are
+  over (charging complete, a map update, an alarm reminder), get no copy. On Android 13 and later the copy is shown as a one-message conversation, which
   should let phones like ColorOS draw the app's icon instead of Bedtime RW+'s moon. Don't want
   copies from apps you opened during bedtime? Turn off *Always bring everything back*.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.

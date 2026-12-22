@@ -7,9 +7,11 @@ Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the ori
 - New "Always bring everything back" switch (Settings → What to hide), on by default. Turn it off if you don't want copies from apps you opened during bedtime. The "Usage access" permission is only needed when it's off
 - Those copies now appear about 4 seconds after bedtime ends instead of 45, and show the newest message of a chat instead of the first one
 - Several emails whose text Android hides from other apps (one-time codes and similar) are no longer taken for the same one, so each gets its own copy
-- Notices that are simply over (charging complete, a finished download, "alarm will ring soon") no longer get a copy
+- Notices that are simply over (charging complete, a finished download or map update, anything from the clock app) no longer get a copy
+- Notifications you tapped, swiped away or cleared yourself during bedtime don't get a copy either
 - History shows for each withdrawn notification whether you got a copy and, if not, why
 - New: "Only while charging" (in the schedule settings, off by default), from the original app's version 1.5. Bedtime starts when you plug in during your bedtime hours and runs until you unplug, even past wake-up time. Unplugging for less than 10 seconds doesn't count, and a night with the charger unplugged in between stays one night in History. It needs "Turn on automatically"
+- Debug builds: "Test what comes back" (Settings → About) runs through these cases with test notifications and shows the result
 - License: the charging feature is by Ivan Tymoshenko under the PolyForm Noncommercial License 1.0.0 (https://polyformproject.org/licenses/noncommercial/1.0.0), so from this version Bedtime RW+ is free for noncommercial use only. Required Notice: Copyright (c) 2026 Ivan Tymoshenko (https://github.com/IvanTymoshenko/bedtime-mode-reworked)
 
 ## 1.5.0

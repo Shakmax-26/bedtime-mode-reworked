@@ -85,6 +85,14 @@ class BedtimeListenerService : NotificationListenerService() {
          */
         private const val FAST_RETURN_MS = 50L
 
+        /** Debug builds: puts a hidden test notification back in the shade during bedtime ([ReturnTest]). */
+        fun showForTest(keys: Collection<String>) {
+            instance?.resnooze(keys, "test notifications")
+        }
+
+        /** Debug builds: which notifications Android has hidden now ([ReturnTest]). */
+        fun hiddenForTest(): Set<String> = instance?.snoozedKeys().orEmpty()
+
         /** Channel of debug-only test notifications (see DebugNotifyReceiver). */
         const val DEBUG_TEST_CHANNEL = "debug_test"
     }
@@ -230,6 +238,15 @@ class BedtimeListenerService : NotificationListenerService() {
         )
     }
 
+    /** Called with the reason; the default goes on to the one below. */
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        if (!isOwn(sbn) && Returns.seenByUser(reason, shown = sbn.key in shown)) {
+            Returns.seen(this, Prefs(this), sbn.key)
+        }
+        if (BuildConfig.DEBUG && reason != REASON_SNOOZED) ReturnTest.onRemoved(this, sbn.key, reason)
+        super.onNotificationRemoved(sbn, rankingMap, reason)
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         appAlerted.remove(sbn.key)
         if (sbn.packageName != packageName) RepeatCalls.onRemoved(this, sbn, Prefs(this))
@@ -278,6 +295,7 @@ class BedtimeListenerService : NotificationListenerService() {
         val n = sbn.notification
         return when {
             isOwn(sbn) -> false
+            BuildConfig.DEBUG && ReturnTest.isShowing(sbn.key) -> false
             sbn.packageName in p.allowedPackages -> false
             !p.hideSystem && isSystemSource(sbn.packageName) -> false
             sbn.isOngoing -> false
