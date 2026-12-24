@@ -146,7 +146,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("hide_existing", true)
         set(v) = sp.edit { putBoolean("hide_existing", v) }
 
-    /** Also hide notifications from Android itself and background system services. */
     /**
      * A notification its app took back while it was hidden comes back as a copy even if that app
      * was opened meanwhile (see [LostCopies]). Off: opening the app counts as having read it.
@@ -155,6 +154,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("bring_back_opened", true)
         set(v) = sp.edit { putBoolean("bring_back_opened", v) }
 
+    /** Also hide notifications from Android itself and background system services. */
     var hideSystem: Boolean
         get() = sp.getBoolean("hide_system", true)
         set(v) = sp.edit { putBoolean("hide_system", v) }

@@ -16,6 +16,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -83,29 +84,38 @@ object LostCopies {
     /**
      * Decides which lost notifications deserve a copy. [opened] = when each app was last opened
      * (null without usage access: then that check is skipped). [shown] = (pkg, title, text) of
-     * what is in the shade now. [redacted]: the text Android shows us instead of one it finds
-     * sensitive; all of those look the same, so they are never taken for duplicates.
+     * what is in the shade now, with when each was posted. The same words only mean the same
+     * notification if both were also posted at the same moment ([SAME_MS]): a doorbell says
+     * "motion at your front door" each time, and a second "Ok" is a new message. [redacted]: the
+     * text Android shows us instead of one it finds sensitive; all of those look the same, so
+     * they are never taken for duplicates.
      */
     internal fun plan(
         items: List<HeldItem>,
         opened: Map<String, Long>?,
-        shown: Set<Triple<String, String, String>>,
+        shown: Map<Triple<String, String, String>, List<Long>>,
         redacted: String? = null,
     ): List<Pair<HeldItem, Skip?>> {
-        val seen = HashSet<Triple<String, String, String>>()
+        val copied = HashMap<Triple<String, String, String>, MutableList<Long>>()
+        fun List<Long>?.hasMomentOf(item: HeldItem) = this != null && any { abs(it - item.posted) < SAME_MS }
         return items.map { item ->
             val id = Triple(item.pkg, item.title, item.text)
             val comparable = redacted == null || item.text != redacted
-            item to when {
+            val skip = when {
                 item.noCopy -> Skip.SUMMARY_OR_MEDIA
                 item.status -> Skip.STATUS
                 opened != null && (opened[item.pkg] ?: 0L) > item.time -> Skip.OPENED
-                comparable && id in shown -> Skip.BACK
-                comparable && !seen.add(id) -> Skip.DUPLICATE
+                comparable && shown[id].hasMomentOf(item) -> Skip.BACK
+                comparable && copied[id].hasMomentOf(item) -> Skip.DUPLICATE
                 else -> null
             }
+            if (skip == null) copied.getOrPut(id) { ArrayList() } += item.posted
+            item to skip
         }
     }
+
+    /** One notification an app posts under two keys arrives within moments; separate ones rarely do. */
+    private const val SAME_MS = 5_000L
 
     /** [active] = notifications in the shade now, to skip any that are already back. */
     fun post(ctx: Context, keys: Set<String>, active: Collection<StatusBarNotification>) {
@@ -123,7 +133,7 @@ object LostCopies {
         val checkOpened = !Prefs(ctx).bringBackOpened
         val opened = if (checkOpened) items.minOfOrNull { it.time }?.let { AppUsage.lastOpened(ctx, it) } else null
         val redacted = redactedText()
-        val shown = active.mapTo(HashSet()) { HeldLog.identity(it) }
+        val shown = active.groupBy({ HeldLog.identity(it) }, { it.postTime })
         val nm = ctx.getSystemService(NotificationManager::class.java)
         ensureChannel(nm)
         cleanShortcuts(ctx, nm)

@@ -9,7 +9,8 @@ import java.io.File
 /**
  * [noCopy]: a group summary or a media player, never worth a morning copy (see [LostCopies]).
  * [status]: a status notice that ends by itself (charging, a download, an upcoming alarm), see
- * [HeldLog.isStatus].
+ * [HeldLog.isStatus]. [posted]: when its app posted it ([time] = when it was hidden), which Android
+ * keeps when it brings one back.
  */
 data class HeldItem(
     val time: Long,
@@ -19,6 +20,7 @@ data class HeldItem(
     val key: String = "",
     val noCopy: Boolean = false,
     val status: Boolean = false,
+    val posted: Long = time,
 )
 
 /**
@@ -49,6 +51,7 @@ object HeldLog {
         return HeldItem(
             time, sbn.packageName, title, text, sbn.key, isNoCopy(sbn),
             status = isStatus(sbn.packageName, n.category, showsProgress(n), text, clockApps(ctx, sbn)),
+            posted = sbn.postTime,
         )
     }
 
@@ -89,9 +92,11 @@ object HeldLog {
         val items = f.readLines().mapNotNull { l ->
             runCatching {
                 val o = JSONObject(l)
+                val time = o.getLong("t")
                 HeldItem(
-                    o.getLong("t"), o.getString("p"), o.optString("ti"), o.optString("tx"), o.optString("k"), o.optBoolean("nc"),
+                    time, o.getString("p"), o.optString("ti"), o.optString("tx"), o.optString("k"), o.optBoolean("nc"),
                     status = o.optBoolean("st"),
+                    posted = o.optLong("pt", time),
                 )
             }.getOrNull()
         }.filter { it.time >= cutoff }
@@ -106,6 +111,7 @@ object HeldLog {
         .apply {
             if (noCopy) put("nc", true)
             if (status) put("st", true)
+            if (posted != time) put("pt", posted)
         }.toString()
 
     /**

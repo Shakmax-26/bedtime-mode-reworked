@@ -11,7 +11,7 @@ class LostCopiesTest {
     private fun item(pkg: String, at: Long, title: String = "t$at", text: String = "x", noCopy: Boolean = false) =
         HeldItem(at, pkg, title, text, "0|$pkg|$at", noCopy)
 
-    private fun skips(items: List<HeldItem>, opened: Map<String, Long>?, shown: Set<Triple<String, String, String>> = emptySet()) =
+    private fun skips(items: List<HeldItem>, opened: Map<String, Long>?, shown: Map<Triple<String, String, String>, List<Long>> = emptyMap()) =
         LostCopies.plan(items, opened, shown).map { it.second }
 
     @Test fun groupSummaryAndMediaNeverCopied() {
@@ -37,7 +37,25 @@ class LostCopiesTest {
 
     @Test fun alreadyBackUnderAnotherKey() {
         val a = item("gm", 1, "Simkl", "Hi")
-        assertEquals(listOf(Skip.BACK), skips(listOf(a), emptyMap(), setOf(Triple("gm", "Simkl", "Hi"))))
+        assertEquals(listOf(Skip.BACK), skips(listOf(a), emptyMap(), mapOf(Triple("gm", "Simkl", "Hi") to listOf(1L))))
+    }
+
+    /** 2026-12-23: five Ring motion alerts, hours apart, got no copy: "same title and text". */
+    @Test fun sameWordsAtAnotherTimeIsAnotherNotification() {
+        val minute = 60_000L
+        fun ring(at: Long) = item("com.ringapp", at, "Front Door", "There is motion at your Front Door")
+        val alerts = listOf(ring(0), ring(65 * minute), ring(135 * minute), ring(338 * minute), ring(339 * minute), ring(395 * minute))
+        assertEquals(List<Skip?>(6) { null }, skips(alerts, null))
+        // A later one that did come back doesn't stand in for the earlier ones either.
+        val back = mapOf(Triple("com.ringapp", "Front Door", "There is motion at your Front Door") to listOf(538 * minute))
+        assertEquals(List<Skip?>(6) { null }, skips(alerts, null, back))
+    }
+
+    /** Hidden together when bedtime starts, but they had arrived at different times. */
+    @Test fun arrivalCountsNotWhenItWasHidden() {
+        val a = item("com.ringapp", 1_000_000, "Front Door", "Motion").copy(posted = 100_000)
+        val b = a.copy(key = "0|com.ringapp|2", posted = 900_000)
+        assertEquals(listOf<Skip?>(null, null), skips(listOf(a, b), null))
     }
 
     /** 2026-12-22: "Charging complete", "Updating offline maps 0%" and "Alarm will ring soon" got copies. */
@@ -60,7 +78,7 @@ class LostCopiesTest {
     @Test fun sensitiveOnesAreNeverDuplicates() {
         val hidden = "Sensitive notification content hidden"
         val two = listOf(item("gm", 1, "Gmail", hidden), item("gm", 2, "Gmail", hidden))
-        val shown = setOf(Triple("gm", "Gmail", hidden))
+        val shown = mapOf(Triple("gm", "Gmail", hidden) to listOf(1L, 2L))
         assertEquals(listOf<Skip?>(null, null), LostCopies.plan(two, null, shown, redacted = hidden).map { it.second })
     }
 

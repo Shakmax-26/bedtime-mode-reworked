@@ -7,6 +7,7 @@ Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the ori
 - New "Always bring everything back" switch (Settings → What to hide), on by default. Turn it off if you don't want copies from apps you opened during bedtime. The "Usage access" permission is only needed when it's off
 - Those copies now appear about 4 seconds after bedtime ends instead of 45, and show the newest message of a chat instead of the first one
 - Several emails whose text Android hides from other apps (one-time codes and similar) are no longer taken for the same one, so each gets its own copy
+- The same goes for alerts that repeat the same words, like a doorbell's "motion at your front door": each one gets its own copy, unless both arrived at the same moment
 - Notices that are simply over (charging complete, a finished download or map update, anything from the clock app) no longer get a copy
 - Notifications you tapped, swiped away or cleared yourself during bedtime don't get a copy either
 - History shows for each withdrawn notification whether you got a copy and, if not, why
