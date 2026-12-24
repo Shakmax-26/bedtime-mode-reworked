@@ -254,6 +254,15 @@ fun AboutCard() {
                 TextButton(onClick = { openUrl(ctx, "https://github.com/${BuildConfig.GITHUB_REPO}") }) { Text("GitHub page") }
             }
             SaveLogButton()
+            // Required by the license of the parts taken from the original's version 1.5 (see Power).
+            Text(
+                "Based on Bedtime Mode Reworked by Ivan Tymoshenko. Free for noncommercial use: " +
+                    "polyformproject.org/licenses/noncommercial/1.0.0\n" +
+                    "Required Notice: Copyright (c) 2026 Ivan Tymoshenko (https://github.com/IvanTymoshenko/bedtime-mode-reworked)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            DebugReturnTest()
             DebugMessageTest()
             // GitHub build only: Google Play gets no donation link.
             if (BuildConfig.DONATE) DonateCard(onClick = { openUrl(ctx, DONATE_URL) })

@@ -9,21 +9,26 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Some apps (Telegram especially) cancel or replace a notification while it is snoozed; Android
- * then drops it for good and it never comes back. For those, post our own copy (title + text from
- * [HeldLog]) that opens the original app, so the message isn't silently lost.
+ * An app can take its notification back while it is snoozed: Gmail and others do that for all of
+ * theirs as soon as they are opened, chat apps when a chat is read on another device. So does
+ * "Clear all" in the shade. Android then marks the snoozed one as cancelled and never shows it
+ * again (SnoozeHelper.cancel / repost), and no app can undo that. For those, post our own copy
+ * (title + text) that opens the original, so nothing is silently lost.
  *
- * Apps also clear notifications the user has already read (opened the app during bedtime), and
- * group summaries / media players disappear on their own: those get no copy (see [plan]).
+ * By default that includes apps opened during bedtime: opening Gmail for one email clears the
+ * others too, so it doesn't mean they were read ([Prefs.bringBackOpened]). Only group summaries,
+ * media players and status notices that are over get no copy (see [plan]).
  */
 object LostCopies {
     private const val CHANNEL = "lost_copies"
@@ -37,6 +42,21 @@ object LostCopies {
 
     private class Look(val icon: Icon?, val color: Int)
 
+    /** Newest content of hidden notifications, read just before the release (see [refresh]). */
+    private val latest = ConcurrentHashMap<String, HeldItem>()
+
+    /**
+     * Updates to a hidden notification reach nobody, but Android keeps the newest version, also of
+     * one its app took back. Read just before the release, so a copy shows the last message
+     * (not the first one) and still knows its icon and tap target after our app was restarted.
+     */
+    fun refresh(ctx: Context, hidden: Collection<StatusBarNotification>) {
+        for (sbn in hidden) {
+            remember(sbn)
+            HeldLog.itemOf(ctx, sbn, sbn.postTime)?.let { latest[sbn.key] = it }
+        }
+    }
+
     fun remember(sbn: StatusBarNotification) {
         val n = sbn.notification
         n.contentIntent?.let { taps[sbn.key] = it }
@@ -46,38 +66,56 @@ object LostCopies {
     fun forget(key: String) {
         taps.remove(key)
         looks.remove(key)
+        latest.remove(key)
     }
 
     /** Why a not-back notification gets no copy; null = post one. */
     enum class Skip(val why: String) {
         SUMMARY_OR_MEDIA("group summary or media"),
+        STATUS("status notice that ended by itself"),
         OPENED("app opened after it was hidden"),
         BACK("same one is back in the shade"),
         DUPLICATE("same title and text as another copy"),
     }
 
+    /** What happened to a not-back notification, as kept in [SessionRecord.outcomes]. */
+    const val COPIED = "COPIED"
+
     /**
      * Decides which lost notifications deserve a copy. [opened] = when each app was last opened
      * (null without usage access: then that check is skipped). [shown] = (pkg, title, text) of
-     * what is in the shade now.
+     * what is in the shade now, with when each was posted. The same words only mean the same
+     * notification if both were also posted at the same moment ([SAME_MS]): a doorbell says
+     * "motion at your front door" each time, and a second "Ok" is a new message. [redacted]: the
+     * text Android shows us instead of one it finds sensitive; all of those look the same, so
+     * they are never taken for duplicates.
      */
     internal fun plan(
         items: List<HeldItem>,
         opened: Map<String, Long>?,
-        shown: Set<Triple<String, String, String>>,
+        shown: Map<Triple<String, String, String>, List<Long>>,
+        redacted: String? = null,
     ): List<Pair<HeldItem, Skip?>> {
-        val seen = HashSet<Triple<String, String, String>>()
+        val copied = HashMap<Triple<String, String, String>, MutableList<Long>>()
+        fun List<Long>?.hasMomentOf(item: HeldItem) = this != null && any { abs(it - item.posted) < SAME_MS }
         return items.map { item ->
             val id = Triple(item.pkg, item.title, item.text)
-            item to when {
+            val comparable = redacted == null || item.text != redacted
+            val skip = when {
                 item.noCopy -> Skip.SUMMARY_OR_MEDIA
+                item.status -> Skip.STATUS
                 opened != null && (opened[item.pkg] ?: 0L) > item.time -> Skip.OPENED
-                id in shown -> Skip.BACK
-                !seen.add(id) -> Skip.DUPLICATE
+                comparable && shown[id].hasMomentOf(item) -> Skip.BACK
+                comparable && copied[id].hasMomentOf(item) -> Skip.DUPLICATE
                 else -> null
             }
+            if (skip == null) copied.getOrPut(id) { ArrayList() } += item.posted
+            item to skip
         }
     }
+
+    /** One notification an app posts under two keys arrives within moments; separate ones rarely do. */
+    private const val SAME_MS = 5_000L
 
     /** [active] = notifications in the shade now, to skip any that are already back. */
     fun post(ctx: Context, keys: Set<String>, active: Collection<StatusBarNotification>) {
@@ -87,25 +125,36 @@ object LostCopies {
         }
         val byKey = HeldLog.read(ctx).groupBy { it.key }
         // Newest entry per key; oldest first, so a duplicate keeps the earliest copy.
-        val items = keys.mapNotNull { byKey[it]?.firstOrNull() }.sortedBy { it.time }
-        val opened = items.minOfOrNull { it.time }?.let { AppUsage.lastOpened(ctx, it) }
-        val shown = active.mapTo(HashSet()) { HeldLog.identity(it) }
+        val items = keys.mapNotNull { key ->
+            val logged = byKey[key]?.firstOrNull()
+            val now = latest[key] ?: return@mapNotNull logged
+            now.copy(time = maxOf(now.time, logged?.time ?: 0L), status = now.status || logged?.status == true)
+        }.sortedBy { it.time }
+        val checkOpened = !Prefs(ctx).bringBackOpened
+        val opened = if (checkOpened) items.minOfOrNull { it.time }?.let { AppUsage.lastOpened(ctx, it) } else null
+        val redacted = redactedText()
+        val shown = active.groupBy({ HeldLog.identity(it) }, { it.postTime })
         val nm = ctx.getSystemService(NotificationManager::class.java)
         ensureChannel(nm)
         cleanShortcuts(ctx, nm)
         var posted = 0
-        for ((item, skip) in plan(items, opened, shown)) {
+        val outcomes = HashMap<String, String>()
+        for ((item, skip) in plan(items, opened, shown, redacted)) {
             val tap = taps.remove(item.key) ?: launchIntent(ctx, item.pkg)
             val look = looks.remove(item.key)
             if (skip != null) {
                 EventLog.log(ctx, "no copy for ${item.key}: ${skip.why}")
+                outcomes[item.key] = skip.name
                 continue
             }
-            runCatching { nm.notify(item.key, ID, copyOf(ctx, item, look, tap)) }
-                .onSuccess { posted++ }
+            val copy = if (redacted != null && item.text == redacted) item.copy(text = HIDDEN_BY_ANDROID) else item
+            runCatching { nm.notify(item.key, ID, copyOf(ctx, copy, look, tap)) }
+                .onSuccess { posted++; outcomes[item.key] = COPIED }
                 .onFailure { Log.w(TAG, "copy failed for ${item.key}", it) }
         }
         keys.forEach(::forget)
+        // Shown next to each one in History, so it's clear what became of it.
+        if (outcomes.isNotEmpty()) History.updateLatest(Prefs(ctx)) { it.copy(outcomes = it.outcomes + outcomes) }
         if (posted > 1) {
             val summary = Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_bedtime)
@@ -116,9 +165,18 @@ object LostCopies {
                 .build()
             runCatching { nm.notify(SUMMARY_ID, summary) }
         }
-        val usage = if (opened == null) " (no usage access)" else ""
+        val usage = if (checkOpened && opened == null) " (no usage access)" else ""
         EventLog.log(ctx, "posted $posted copies of ${keys.size} not-back notifications$usage")
     }
+
+    /** Stands in for the text of one Android finds sensitive (Android 15+), e.g. a one-time code. */
+    private const val HIDDEN_BY_ANDROID = "Android hides this text because it may contain a code. Tap to open it."
+
+    /** What Android puts in place of a sensitive text, in the phone's language; null if unknown. */
+    private fun redactedText(): String? = runCatching {
+        val res = Resources.getSystem()
+        res.getIdentifier("redacted_notification_message", "string", "android").takeIf { it != 0 }?.let(res::getString)
+    }.getOrNull()
 
     /**
      * Debug builds (Settings → About): a copy as it would look in the morning, without waiting for

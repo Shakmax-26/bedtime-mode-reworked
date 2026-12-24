@@ -9,8 +9,9 @@ enum class OverrideMode { NONE, ON, OFF }
 
 /** All persisted state. Plain SharedPreferences: small, synchronous, readable from any component. */
 class Prefs(context: Context) {
+    internal val app: Context = context.applicationContext
     val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences("bedtime", Context.MODE_PRIVATE)
+        app.getSharedPreferences("bedtime", Context.MODE_PRIVATE)
 
     // --- Schedule ---
     var scheduleEnabled: Boolean
@@ -31,6 +32,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("days", null)?.mapNotNull { runCatching { DayOfWeek.valueOf(it) }.getOrNull() }?.toSet()
             ?: DayOfWeek.entries.toSet()
         set(v) = sp.edit { putStringSet("days", v.map { it.name }.toSet()) }
+
+    /** The schedule only runs while the phone is on the charger (see [Power]). */
+    var whileCharging: Boolean
+        get() = sp.getBoolean("while_charging", false)
+        set(v) = sp.edit { putBoolean("while_charging", v) }
 
     // --- Options ---
     var useDnd: Boolean
@@ -140,6 +146,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("hide_existing", true)
         set(v) = sp.edit { putBoolean("hide_existing", v) }
 
+    /**
+     * A notification its app took back while it was hidden comes back as a copy even if that app
+     * was opened meanwhile (see [LostCopies]). Off: opening the app counts as having read it.
+     */
+    var bringBackOpened: Boolean
+        get() = sp.getBoolean("bring_back_opened", true)
+        set(v) = sp.edit { putBoolean("bring_back_opened", v) }
+
     /** Also hide notifications from Android itself and background system services. */
     var hideSystem: Boolean
         get() = sp.getBoolean("hide_system", true)
@@ -194,10 +208,37 @@ class Prefs(context: Context) {
         get() = sp.getLong("session_ends_at", 0L)
         set(v) = sp.edit { putLong("session_ends_at", v) }
 
+    /** End of the scheduled window in which the current charging session began. */
+    var chargingUntil: Long
+        get() = sp.getLong("charging_until", 0L)
+        set(v) = sp.edit { putLong("charging_until", v) }
+
+    /** A ringing alarm keeps scheduled charging bedtime off until this window ends. */
+    var alarmSuppressedUntil: Long
+        get() = sp.getLong("alarm_suppressed_until", 0L)
+        set(v) = sp.edit { putLong("alarm_suppressed_until", v) }
+
     /** Keys of notifications snoozed in the current session (unique, so re-holds don't double count). */
     var heldKeys: Set<String>
         get() = sp.getStringSet("held_keys", emptySet())!!.toSet()
         set(v) = sp.edit { putStringSet("held_keys", v) }
+
+    /**
+     * "Only while charging": a night interrupted by unplugging continues as the same night in
+     * [History] when the charger is back. [nightEndsAt] is set only during such a break.
+     */
+    var nightStartedAt: Long
+        get() = sp.getLong("night_started_at", 0L)
+        set(v) = sp.edit { putLong("night_started_at", v) }
+
+    var nightEndsAt: Long
+        get() = sp.getLong("night_ends_at", 0L)
+        set(v) = sp.edit { putLong("night_ends_at", v) }
+
+    /** Everything hidden so far tonight, before the current session. */
+    var nightKeys: Set<String>
+        get() = sp.getStringSet("night_keys", emptySet())!!.toSet()
+        set(v) = sp.edit { putStringSet("night_keys", v) }
 
     /** Keys held in the last finished session that haven't come back to the shade yet. */
     var pendingReturnKeys: Set<String>

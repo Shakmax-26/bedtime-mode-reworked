@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -66,7 +67,7 @@ private fun duration(ms: Long): String {
 }
 
 @Composable
-internal fun HeroTile(s: UiState, p: Prefs, onToggle: () -> Unit, onCommit: () -> Unit) {
+internal fun HeroTile(s: UiState, p: Prefs, onToggle: () -> Unit, onPauseTonight: () -> Unit, onCommit: () -> Unit) {
     val st = s.status
     val now = System.currentTimeMillis()
     // Live drag state (null = not dragging): which handle and its current minute.
@@ -100,8 +101,10 @@ internal fun HeroTile(s: UiState, p: Prefs, onToggle: () -> Unit, onCommit: () -
                     val (label, big, sub) = when {
                         dragging == true -> Triple("Bedtime", Format.minute(dragStart), "drag to change")
                         dragging == false -> Triple("Wake up", Format.minute(dragEnd), "drag to change")
-                        st.active && st.endsAt == Bedtime.FOREVER -> Triple("Bedtime is on", "On", "until you turn it off")
+                        st.active && st.endsAt == Bedtime.FOREVER ->
+                            Triple("Bedtime is on", "On", if (st.manual) "until you turn it off" else "until you unplug")
                         st.active && st.endsAt != null -> Triple("Sleeping until", Format.time(st.endsAt), "${duration(st.endsAt - now)} left")
+                        st.waiting -> Triple("Waiting for charger", "Off", "plug in to start bedtime")
                         st.nextStartAt != null -> Triple(
                             if (st.manual) "Paused · next bedtime" else "Next bedtime",
                             Format.time(st.nextStartAt),
@@ -125,6 +128,7 @@ internal fun HeroTile(s: UiState, p: Prefs, onToggle: () -> Unit, onCommit: () -
                 shape = RoundedCornerShape(30.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = F.accent, contentColor = F.onAccent),
             ) { Text(buttonText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            if (st.waiting) TextButton(onClick = onPauseTonight) { Text("Turn off for tonight", color = F.accent) }
         }
     }
 }

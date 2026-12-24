@@ -18,12 +18,12 @@
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Shakmax-26/bedtime-mode-reworked?label=latest&color=4c6ef5" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white" alt="Android 10+">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Shakmax-26/bedtime-mode-reworked?color=555" alt="MIT license"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-free%20for%20noncommercial%20use-555" alt="Free for noncommercial use"></a>
 </p>
 
 > **This is a fork.** Bedtime RW+ is based on
 > [Bedtime Mode Reworked](https://github.com/IvanTymoshenko/bedtime-mode-reworked) by Ivan
-> Tymoshenko (MIT license), who wrote everything except "Messages from". It is a **separate app**
+> Tymoshenko ([license](#license)), who wrote everything except "Messages from". It is a **separate app**
 > with its own app ID, so it installs **next to** the original: its own settings, its own Do Not
 > Disturb rule ("Bedtime RW+") and its own Quick Settings tiles ("Bedtime RW+", "Grey RW+").
 > Use only one of the two at a time (see [Installing next to the original](#installing-next-to-the-original)).
@@ -78,6 +78,10 @@ Android 10+ phone, not just OPPO.
   different times. The setting shows your next alarm. The wake-up time becomes the latest bedtime
   can last, for days with no alarm. Works however bedtime was turned on (schedule, tile or app),
   with any clock app, and needs no extra permissions.
+- 🔌 **Only while charging** (optional, off by default, in the schedule settings). Bedtime starts when
+  you plug in during your bedtime hours and runs until you unplug, even past wake-up time. A loose
+  cable (under 10 seconds) doesn't count. It needs *Turn on automatically*; plugging in or
+  unplugging also resets a manual on/off. From the original app's version 1.5.
 - ⚡ **Quick Settings tile** to turn bedtime on or off anytime, regardless of the schedule.
   Turning it back on resumes tonight's schedule and ends at the usual time. *Turn off for
   tonight* stays in place even if you change the bedtime or wake-up time afterwards.
@@ -85,10 +89,12 @@ Android 10+ phone, not just OPPO.
 - 📜 **History**: what was hidden each night, by app, how much came back, and what didn't (with
   its text). The app also keeps its own on-device copy of everything it hid for 7 days, so you can
   never miss anything. After each night it checks that everything came back and retries if not.
-  If an app removed a notification during the night, you get a copy of it in the morning, with
-  that app's icon. On Android 13 and later the copy is shown as a one-message conversation, which
-  should let phones like ColorOS draw the app's icon instead of Bedtime RW+'s moon. Messages
-  you already read (you had that app open during bedtime) don't come back, and nothing comes back twice.
+  If an app withdrew a notification during the night (Gmail does that with all of its own as soon
+  as you open it), Android can't bring it back, so you get a copy with that app's icon a few
+  seconds after bedtime ends. Notifications you tapped or swiped away yourself, and notices that are
+  over (charging complete, a map update, an alarm reminder), get no copy. On Android 13 and later the copy is shown as a one-message conversation, which
+  should let phones like ColorOS draw the app's icon instead of Bedtime RW+'s moon. Don't want
+  copies from apps you opened during bedtime? Turn off *Always bring everything back*.
 - ✅ **Allowed apps** that are never hidden, plus an option to hide or show system notifications.
   *(New in RW+)* For each allowed app, choose **Silent**, **Vibrate** or **Sound** (your phone's
   notification sound, even while muted). Ongoing notifications and anything the app itself keeps
@@ -200,7 +206,6 @@ Bedtime RW+ updates itself from inside the app (from this repository's releases)
 | **Notification access** | To hide notifications at night and bring them back. Nothing is read, stored online or sent anywhere. |
 | **Do Not Disturb access** | To keep the phone silent. Usually granted automatically with the step above. |
 | **Notifications** | For the "Bedtime is on" notice and update alerts. |
-| **Usage access** | So messages you already read during bedtime don't come back in the morning. Only checks when you opened each app, on the phone. |
 | **Unrestricted battery** | So the phone doesn't stop the app in the middle of the night. |
 | **Turn off the phone's own Bedtime / DND schedules** | So they don't fight with this app. |
 | **Quick Settings tile** | One-tap on/off from the top-right swipe-down panel. |
@@ -258,8 +263,9 @@ Tried it on another phone? [Open an issue](../../issues) with your model and OS 
 ## FAQ
 
 **Will I lose notifications?** No. Hidden notifications are snoozed, not dismissed, and they come
-back when bedtime ends. The app also keeps its own 7-day log of everything it hid
-(*History → See everything that was hidden*).
+back when bedtime ends. If an app withdraws its own notification while it is hidden, you get a copy
+instead; only notices that are over, like "charging complete", are left out. The app also keeps its
+own 7-day log of everything it hid (*History → See everything that was hidden*).
 
 **Does it drain the battery?** No. It does nothing until a notification arrives or bedtime starts
 or ends.
@@ -326,4 +332,11 @@ the *CI* workflow (unit tests + debug APK).
 
 ## License
 
-[MIT](LICENSE). Free to use, modify and share. Original app © Ivan Tymoshenko.
+Free to use, change and share for any **noncommercial** purpose. Original app © Ivan Tymoshenko.
+
+- Based on Bedtime Mode Reworked 1.4.2, which is under the [MIT license](LICENSE).
+- *Only while charging* comes from the original's versions 1.5.0 to 1.5.3, under the
+  [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial.md). Because of it, the app as
+  a whole can't be used commercially from version 1.5.1 on.
+
+Required Notice: Copyright (c) 2026 Ivan Tymoshenko (https://github.com/IvanTymoshenko/bedtime-mode-reworked)

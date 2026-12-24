@@ -24,13 +24,13 @@ object Diagnostics {
             appendLine("Now: ${Format.logDayTime(System.currentTimeMillis())}, ${java.time.ZoneId.systemDefault()}")
             appendLine()
             appendLine("== Status ==")
-            appendLine("active=${st.active} manual=${st.manual} endsAt=${st.endsAt?.let(::fmt)} nextStart=${st.nextStartAt?.let(::fmt)}")
+            appendLine("active=${st.active} waitingForCharger=${st.waiting} manual=${st.manual} endsAt=${st.endsAt?.let(::fmt)} nextStart=${st.nextStartAt?.let(::fmt)}")
             appendLine("held now=${p.heldKeys.size} waiting to come back=${p.pendingReturnKeys.size} listener connected=${BedtimeListenerService.isConnected}")
             appendLine()
             appendLine("== Settings ==")
             appendLine("schedule=${p.scheduleEnabled} ${Format.logMinute(p.startMinute)}-${Format.logMinute(p.endMinute)} days=${p.days.sorted().joinToString(",") { it.name.take(3) }}")
-            appendLine("mute=${p.useDnd} callsFrom=${p.callsFrom} chosen=${p.chosenContacts.size} contactsPerm=${Callers.hasContactsPermission(ctx)} repeatCallers=${p.repeatCallers} endOnAlarm=${p.endOnAlarm} greyOnSchedule=${p.greyOnSchedule} greyOnManual=${p.greyOnManual} greyTile=${p.greyScreenOn}")
-            appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted().map { "$it:${(p.allowedAppAlerts[it] ?: AppAlert.SILENT).name.lowercase()}" }}")
+            appendLine("mute=${p.useDnd} callsFrom=${p.callsFrom} chosen=${p.chosenContacts.size} contactsPerm=${Callers.hasContactsPermission(ctx)} repeatCallers=${p.repeatCallers} endOnAlarm=${p.endOnAlarm} whileCharging=${p.whileCharging} charger=${Power.connected(ctx)} greyOnSchedule=${p.greyOnSchedule} greyOnManual=${p.greyOnManual} greyTile=${p.greyScreenOn}")
+            appendLine("hideExisting=${p.hideExisting} hideSystem=${p.hideSystem} bringBackOpened=${p.bringBackOpened} statusNotice=${p.showStatusNotification} allowedApps=${p.allowedPackages.sorted().map { "$it:${(p.allowedAppAlerts[it] ?: AppAlert.SILENT).name.lowercase()}" }}")
             // Messages from: counts and app names only (no contact or group names).
             appendLine(
                 "messagesFrom=${p.messagesFrom} chosen=${p.messagesChosen.size} alert=${p.messageAlert} " +

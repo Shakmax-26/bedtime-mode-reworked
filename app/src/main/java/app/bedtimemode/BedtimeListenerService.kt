@@ -74,6 +74,9 @@ class BedtimeListenerService : NotificationListenerService() {
 
         /** Delay between a release and checking that everything came back. */
         private const val VERIFY_DELAY_MS = 15_000L
+
+        /** The first check comes sooner, so copies of the ones that can't come back do too. */
+        private const val FIRST_CHECK_MS = 4_000L
         private const val MAX_ATTEMPTS = 3
 
         /**
@@ -81,6 +84,14 @@ class BedtimeListenerService : NotificationListenerService() {
          * (Android may still take ~0.2 s to show them, while it lets its assistant sort them).
          */
         private const val FAST_RETURN_MS = 50L
+
+        /** Debug builds: puts a hidden test notification back in the shade during bedtime ([ReturnTest]). */
+        fun showForTest(keys: Collection<String>) {
+            instance?.resnooze(keys, "test notifications")
+        }
+
+        /** Debug builds: which notifications Android has hidden now ([ReturnTest]). */
+        fun hiddenForTest(): Set<String> = instance?.snoozedKeys().orEmpty()
 
         /** Channel of debug-only test notifications (see DebugNotifyReceiver). */
         const val DEBUG_TEST_CHANNEL = "debug_test"
@@ -107,6 +118,7 @@ class BedtimeListenerService : NotificationListenerService() {
         }
         EventLog.log(this, "listener connected")
         val p = Prefs(this)
+        Power.watch(this, p.whileCharging)
         when {
             Bedtime.evaluate(p).active != p.appliedActive -> Bedtime.sync(this, "listener-connected")
             p.appliedActive -> holdActive()
@@ -152,7 +164,7 @@ class BedtimeListenerService : NotificationListenerService() {
         val st = Bedtime.evaluate(p)
         // Self-heal if an alarm was missed (e.g. the app got killed by the OEM).
         if (st.active != p.appliedActive) Bedtime.sync(this, "listener-drift")
-        if (st.active && p.endOnAlarm && isRingingAlarm(sbn)) {
+        if ((st.active || st.waiting) && p.endOnAlarm && isRingingAlarm(sbn)) {
             onAlarmRinging("notification from ${sbn.packageName}")
             return
         }
@@ -226,6 +238,15 @@ class BedtimeListenerService : NotificationListenerService() {
         )
     }
 
+    /** Called with the reason; the default goes on to the one below. */
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        if (!isOwn(sbn) && Returns.seenByUser(reason, shown = sbn.key in shown)) {
+            Returns.seen(this, Prefs(this), sbn.key)
+        }
+        if (BuildConfig.DEBUG && reason != REASON_SNOOZED) ReturnTest.onRemoved(this, sbn.key, reason)
+        super.onNotificationRemoved(sbn, rankingMap, reason)
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         appAlerted.remove(sbn.key)
         if (sbn.packageName != packageName) RepeatCalls.onRemoved(this, sbn, Prefs(this))
@@ -274,6 +295,7 @@ class BedtimeListenerService : NotificationListenerService() {
         val n = sbn.notification
         return when {
             isOwn(sbn) -> false
+            BuildConfig.DEBUG && ReturnTest.isShowing(sbn.key) -> false
             sbn.packageName in p.allowedPackages -> false
             !p.hideSystem && isSystemSource(sbn.packageName) -> false
             sbn.isOngoing -> false
@@ -426,10 +448,13 @@ class BedtimeListenerService : NotificationListenerService() {
 
     /**
      * Release whatever hasn't come back yet, then check again a little later. Anything already
-     * in the shade counts as back (in case its "posted" callback was missed). After
-     * [MAX_ATTEMPTS] the rest is given up on: usually its app removed it during the night.
+     * in the shade counts as back (in case its "posted" callback was missed). Once Android hides
+     * none of the rest any more (or after [MAX_ATTEMPTS]) they won't come back: their app took
+     * them back during the night, and they get a copy instead (see [LostCopies]).
      */
-    private fun release(attempt: Int) {
+    private fun release(attempt: Int, run: Int = ++releaseRun) {
+        // A newer release took over (unplugged, plugged in, unplugged again): its checks count.
+        if (run != releaseRun) return
         val p = Prefs(this)
         if (p.appliedActive) return // a new session started; they'll come back after that one
         val active = activeKeys() ?: return
@@ -439,14 +464,25 @@ class BedtimeListenerService : NotificationListenerService() {
             if (attempt > 1) EventLog.log(this, "all back after ${attempt - 1} release(s)")
             return
         }
-        if (attempt > MAX_ATTEMPTS) {
-            Returns.lost(this, p, todo, runCatching { activeNotifications.toList() }.getOrDefault(emptyList()))
+        if (attempt > MAX_ATTEMPTS || attempt > 1 && Returns.gone(todo, snoozedKeys())) {
+            Returns.lost(this, p, todo, runCatching { activeNotifications.toList() }.getOrDefault(emptyList()), listedAtRelease)
             return
+        }
+        if (attempt == 1) {
+            val hidden = runCatching { snoozedNotifications?.filter { it.key in todo } }.getOrNull().orEmpty()
+            LostCopies.refresh(this, hidden)
+            listedAtRelease = hidden.mapTo(HashSet()) { it.key }
         }
         // Retries use the old 1 s timer, in case a phone ever ignores a timer that short.
         resnooze(todo, "notifications (attempt $attempt)", if (attempt == 1) FAST_RETURN_MS else 1_000)
-        handler.postDelayed({ release(attempt + 1) }, VERIFY_DELAY_MS)
+        handler.postDelayed({ release(attempt + 1, run) }, if (attempt == 1) FIRST_CHECK_MS else VERIFY_DELAY_MS)
     }
+
+    /** What Android still had hidden when the last release began (see [Returns.lost]). */
+    private var listedAtRelease: Set<String> = emptySet()
+
+    /** Numbers releases; the retries of an older one stop once a newer one starts (see [release]). */
+    private var releaseRun = 0
 
     /**
      * After a release: run [then] (lift Do Not Disturb) once the released notifications are back
@@ -522,9 +558,10 @@ class BedtimeListenerService : NotificationListenerService() {
 
     private fun onAlarmRinging(source: String) {
         val p = Prefs(this)
-        if (!p.endOnAlarm || !Bedtime.evaluate(p).active) return
+        // Also while waiting for the charger: plugging in after the alarm must not start it again.
+        if (!p.endOnAlarm || !Bedtime.evaluate(p).let { it.active || it.waiting }) return
         EventLog.log(this, "alarm ringing ($source); ending bedtime")
         // We may be inside Bedtime.sync(); end the session after it finishes.
-        handler.post { Bedtime.stopNow(this) }
+        handler.post { Bedtime.stopForAlarm(this) }
     }
 }

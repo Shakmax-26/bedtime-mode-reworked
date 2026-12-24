@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.AlarmClock
 import android.util.Log
 import java.time.Instant
 
@@ -23,6 +24,23 @@ object Alarms {
         if (info.showIntent?.creatorPackage == ctx.packageName) return null
         return info.triggerTime
     }
+
+    /**
+     * The phone's clock apps: whichever can show the list of alarms, plus the one that set the next
+     * alarm. (The next alarm alone isn't enough: once the last one has rung there is none.)
+     */
+    fun clockApps(ctx: Context): Set<String> {
+        val next = runCatching {
+            ctx.getSystemService(AlarmManager::class.java).nextAlarmClock?.showIntent?.creatorPackage
+        }.getOrNull()
+        val lists = alarmLists ?: runCatching {
+            ctx.packageManager.queryIntentActivities(Intent(AlarmClock.ACTION_SHOW_ALARMS), 0).mapTo(HashSet()) { it.activityInfo.packageName }
+        }.getOrDefault(emptySet()).also { alarmLists = it }
+        return lists + listOfNotNull(next) - ctx.packageName
+    }
+
+    /** Looked up once per run: this is asked for every notification that gets hidden. */
+    @Volatile private var alarmLists: Set<String>? = null
 
     fun canExact(ctx: Context): Boolean {
         val am = ctx.getSystemService(AlarmManager::class.java)
