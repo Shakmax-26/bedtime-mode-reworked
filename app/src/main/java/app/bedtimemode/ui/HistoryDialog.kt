@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.bedtimemode.Causes
 import app.bedtimemode.Format
 import app.bedtimemode.HeldItem
 import app.bedtimemode.HeldLog
@@ -118,19 +119,19 @@ fun SessionDetailDialog(r: SessionRecord, onDismiss: () -> Unit) {
                     if (r.missing.isNotEmpty()) {
                         item {
                             Text(
-                                "Taken back by their app (${r.missing.size})",
+                                "Removed while hidden (${r.missing.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(top = 12.dp),
                             )
                             Text(
-                                "While these were hidden, their apps withdrew them, for example because you opened the app " +
-                                    "or read the message on another device. Android can't show the original again then, so " +
-                                    "you get a copy instead.",
+                                "These were removed before bedtime ended. That happens when their app is opened, updated or " +
+                                    "closed by the phone, and some apps remove one themselves. Android can't show the " +
+                                    "original again then, so you get a copy instead.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        items(r.missing) { key -> MissingRow(ctx, key, logged[key], r.outcomes[key]) }
+                        items(r.missing) { key -> MissingRow(ctx, key, logged[key], r.outcomes[key], r.causes[key]) }
                     }
                 }
             }
@@ -139,7 +140,7 @@ fun SessionDetailDialog(r: SessionRecord, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun MissingRow(ctx: Context, key: String, item: HeldItem?, outcome: String?) {
+private fun MissingRow(ctx: Context, key: String, item: HeldItem?, outcome: String?, cause: Causes.Cause?) {
     val pkg = item?.pkg ?: History.pkgOf(key)
     val app = appLabel(ctx, pkg)
     Column(Modifier.fillMaxWidth().clickable { openApp(ctx, pkg) }.padding(vertical = 8.dp)) {
@@ -147,6 +148,9 @@ private fun MissingRow(ctx: Context, key: String, item: HeldItem?, outcome: Stri
         val line = listOfNotNull(item?.title?.ifBlank { null }, item?.text?.ifBlank { null }).joinToString(": ")
         if (line.isNotEmpty()) {
             Text(line, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        causeText(cause, app)?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         outcomeText(outcome, app)?.let { (text, copied) ->
             Text(
@@ -156,6 +160,15 @@ private fun MissingRow(ctx: Context, key: String, item: HeldItem?, outcome: Stri
             )
         }
     }
+}
+
+/** What made it go, as far as the phone can tell (see [Causes]). */
+internal fun causeText(cause: Causes.Cause?, app: String): String? = when (cause?.why) {
+    null -> null
+    Causes.Why.OPENED -> "$app was opened at ${Format.time(cause.at)}, while this was hidden"
+    Causes.Why.UPDATED -> "$app was updated at ${Format.time(cause.at)}. Android clears an app's notifications then"
+    Causes.Why.CLOSED -> "$app was closed by force at ${Format.time(cause.at)}. Android clears an app's notifications then"
+    Causes.Why.UNKNOWN -> "Reason unknown: $app wasn't opened on this phone, updated or closed by force"
 }
 
 /** What became of a notification that didn't come back, in words; and whether it was copied. */

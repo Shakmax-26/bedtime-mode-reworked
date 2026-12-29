@@ -101,6 +101,7 @@ object Returns {
             apps = History.appCounts(night),
             missing = missing,
             outcomes = r.outcomes.filterKeys { it in missing },
+            causes = r.causes.filterKeys { it in missing },
         )
     }
 
@@ -125,13 +126,13 @@ object Returns {
     /**
      * [keys] won't come back; remembered so the UI can show them, and copied ([LostCopies]).
      * [listed]: what Android still had hidden at the release. One in there that didn't come
-     * back was taken back while hidden (Android keeps those listed but never shows them).
+     * back was removed while hidden (Android keeps those listed but never shows them; see [Causes]).
      */
     fun lost(ctx: Context, p: Prefs, keys: Set<String>, active: Collection<StatusBarNotification>, listed: Set<String> = emptySet()) {
         if (keys.isEmpty()) return
         p.pendingReturnKeys = p.pendingReturnKeys - keys
         History.updateLatest(p) { it.copy(missing = (it.missing + keys).distinct()) }
-        for (k in keys) EventLog.log(ctx, "not back $k (${if (k in listed) "taken back by its app while hidden" else "no longer known to android at the release"})")
+        for (k in keys) EventLog.log(ctx, "not back $k (${if (k in listed) "removed while hidden" else "no longer known to android at the release"})")
         LostCopies.post(ctx, keys, active)
     }
 

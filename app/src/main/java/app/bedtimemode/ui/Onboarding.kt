@@ -276,8 +276,8 @@ private fun HintCard(title: String, body: String, action: @Composable () -> Unit
 internal const val USAGE_WHY =
     "When you read a message during bedtime, its app clears the notification. Usage access lets " +
         "this app see that you opened that app, so the message doesn't come back in the " +
-        "morning as a copy.\n\nOnly the time you opened each app is checked, on the phone. Nothing is " +
-        "stored or sent anywhere."
+        "morning as a copy.\n\nOnly the time you opened each app is checked, on the phone. If an app " +
+        "removed a hidden notification, History notes when you had opened that app. Nothing is sent anywhere."
 
 /**
  * Users who set up before usage access existed are asked once after updating; "Not now" asks

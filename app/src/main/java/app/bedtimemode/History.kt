@@ -14,6 +14,8 @@ data class SessionRecord(
     val missing: List<String> = emptyList(),
     /** For [missing] keys: [LostCopies.COPIED] or why there was no copy ([LostCopies.Skip] name). */
     val outcomes: Map<String, String> = emptyMap(),
+    /** For [missing] keys: what made them go, as far as the phone can tell. No entry if it can't. */
+    val causes: Map<String, Causes.Cause> = emptyMap(),
 )
 
 /** Finished sessions, newest first, so the user can see what was hidden and what came back. */
@@ -33,6 +35,7 @@ object History {
             val appsObj = o.optJSONObject("apps") ?: JSONObject()
             val missing = o.optJSONArray("missing") ?: JSONArray()
             val outcomes = o.optJSONObject("outcomes") ?: JSONObject()
+            val causes = o.optJSONObject("causes") ?: JSONObject()
             SessionRecord(
                 start = o.getLong("start"),
                 end = o.getLong("end"),
@@ -41,6 +44,7 @@ object History {
                 apps = appsObj.keys().asSequence().associateWith { appsObj.getInt(it) },
                 missing = (0 until missing.length()).map { missing.getString(it) },
                 outcomes = outcomes.keys().asSequence().associateWith { outcomes.getString(it) },
+                causes = causes.keys().asSequence().mapNotNull { k -> Causes.Cause.parse(causes.getString(k))?.let { k to it } }.toMap(),
             )
         }
     }.getOrDefault(emptyList())
@@ -56,7 +60,10 @@ object History {
                     .put("returned", r.returned)
                     .put("apps", JSONObject(r.apps))
                     .put("missing", JSONArray(r.missing))
-                    .apply { if (r.outcomes.isNotEmpty()) put("outcomes", JSONObject(r.outcomes)) },
+                    .apply {
+                        if (r.outcomes.isNotEmpty()) put("outcomes", JSONObject(r.outcomes))
+                        if (r.causes.isNotEmpty()) put("causes", JSONObject(r.causes.mapValues { it.value.toString() }))
+                    },
             )
         }
         p.historyJson = arr.toString()

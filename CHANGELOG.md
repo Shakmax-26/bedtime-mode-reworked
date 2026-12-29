@@ -2,6 +2,12 @@
 
 Bedtime RW+ is a fork of Bedtime Mode Reworked. Versions up to 1.4.2 are the original app's.
 
+## 1.5.2
+- When a hidden chat is removed before bedtime ends, the copy you get now has every message Android still had for it, with who wrote each one, instead of only the last message
+- If the app puts that chat back itself later, the copy goes away, as long as the real one has all of its messages
+- History and the diagnostic log say what made a hidden notification go, as far as the phone can tell: its app was opened (needs the "Usage access" permission), updated, or closed by force, or none of these. Android clears an app's notifications when it is updated or closed by force, hidden ones too. The log also has the last update of apps with notifications. Only app names and times, kept on the phone
+- Debug builds: "Test what comes back" also tests a chat with several messages, and what the phone does with notifications their app refreshes while they are hidden
+
 ## 1.5.1
 - Fixed: real notifications could be missing in the morning. Opening an app during bedtime (Gmail, for example) makes it withdraw all of its hidden notifications, and Android then can't bring them back. Bedtime RW+ took that as "already read" and gave you nothing for them. Now you get a copy of every one
 - New "Always bring everything back" switch (Settings → What to hide), on by default. Turn it off if you don't want copies from apps you opened during bedtime. The "Usage access" permission is only needed when it's off

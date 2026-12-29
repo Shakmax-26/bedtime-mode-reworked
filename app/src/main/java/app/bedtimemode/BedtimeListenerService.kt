@@ -119,6 +119,7 @@ class BedtimeListenerService : NotificationListenerService() {
         EventLog.log(this, "listener connected")
         val p = Prefs(this)
         Power.watch(this, p.whileCharging)
+        Causes.watch(this)
         when {
             Bedtime.evaluate(p).active != p.appliedActive -> Bedtime.sync(this, "listener-connected")
             p.appliedActive -> holdActive()
@@ -158,6 +159,7 @@ class BedtimeListenerService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (isOwn(sbn)) return
+        Causes.onPosted(this, sbn)
         val p = Prefs(this)
         // Group chats are remembered for the "Messages from" group picker, bedtime on or off.
         runCatching { Messages.recordSeen(this, sbn, p) }.onFailure { Log.w(TAG, "seen groups: ${it.message}") }
@@ -174,6 +176,7 @@ class BedtimeListenerService : NotificationListenerService() {
             else alertAllowedApp(sbn, p)
         } else {
             Returns.returned(this, p, sbn.key)
+            LostCopies.originalBack(this, sbn)
         }
     }
 
@@ -240,8 +243,10 @@ class BedtimeListenerService : NotificationListenerService() {
 
     /** Called with the reason; the default goes on to the one below. */
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
-        if (!isOwn(sbn) && Returns.seenByUser(reason, shown = sbn.key in shown)) {
-            Returns.seen(this, Prefs(this), sbn.key)
+        if (!isOwn(sbn)) {
+            val p = Prefs(this)
+            Causes.onRemoved(this, p, sbn, reason)
+            if (Returns.seenByUser(reason, shown = sbn.key in shown)) Returns.seen(this, p, sbn.key)
         }
         if (BuildConfig.DEBUG && reason != REASON_SNOOZED) ReturnTest.onRemoved(this, sbn.key, reason)
         super.onNotificationRemoved(sbn, rankingMap, reason)
@@ -449,8 +454,8 @@ class BedtimeListenerService : NotificationListenerService() {
     /**
      * Release whatever hasn't come back yet, then check again a little later. Anything already
      * in the shade counts as back (in case its "posted" callback was missed). Once Android hides
-     * none of the rest any more (or after [MAX_ATTEMPTS]) they won't come back: their app took
-     * them back during the night, and they get a copy instead (see [LostCopies]).
+     * none of the rest any more (or after [MAX_ATTEMPTS]) they won't come back: they were removed
+     * while hidden (see [Causes]), and they get a copy instead (see [LostCopies]).
      */
     private fun release(attempt: Int, run: Int = ++releaseRun) {
         // A newer release took over (unplugged, plugged in, unplugged again): its checks count.
@@ -475,6 +480,7 @@ class BedtimeListenerService : NotificationListenerService() {
         }
         // Retries use the old 1 s timer, in case a phone ever ignores a timer that short.
         resnooze(todo, "notifications (attempt $attempt)", if (attempt == 1) FAST_RETURN_MS else 1_000)
+        if (attempt == 1) LostCopies.logChanged(this)
         handler.postDelayed({ release(attempt + 1, run) }, if (attempt == 1) FIRST_CHECK_MS else VERIFY_DELAY_MS)
     }
 

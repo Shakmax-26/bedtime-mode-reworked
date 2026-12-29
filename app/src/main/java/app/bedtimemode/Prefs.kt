@@ -245,6 +245,12 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("pending_return_keys", emptySet())!!.toSet()
         set(v) = sp.edit { putStringSet("pending_return_keys", v) }
 
+    /** Apps updated or closed by force while they had hidden notifications (see [Causes]): the last time. */
+    var appResets: Map<String, Causes.Cause>
+        get() = sp.getStringSet("app_resets", emptySet())!!
+            .mapNotNull { e -> Causes.Cause.parse(e.substringAfter('|'))?.let { e.substringBefore('|') to it } }.toMap()
+        set(v) = sp.edit { putStringSet("app_resets", v.map { "${it.key}|${it.value}" }.toSet()) }
+
     /** JSON array of finished sessions, newest first. See [History]. */
     var historyJson: String
         get() = sp.getString("history", "[]")!!
