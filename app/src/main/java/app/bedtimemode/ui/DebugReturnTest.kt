@@ -42,9 +42,16 @@ internal fun DebugReturnTest() {
                             fontWeight = if (r.got != null && !r.ok) FontWeight.Bold else null,
                         )
                     }
+                    ReturnTest.refreshed?.let { (back, of) ->
+                        Text(
+                            if (of == 0) "– Refreshed by their app while hidden: not tested, none was hidden"
+                            else "• Refreshed by their app while hidden: $back of $of came back themselves",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     ReturnTest.problem?.let { Text(it, style = small, fontWeight = FontWeight.Bold) }
                     Text(
-                        "Turns bedtime on for about 20 seconds with 5 test notifications, then shows which came back. " +
+                        "Turns bedtime on for about 20 seconds with 11 test notifications, then shows which came back. " +
                             "Your own notifications are hidden meanwhile and return at the end.",
                         style = small,
                     )
@@ -52,7 +59,7 @@ internal fun DebugReturnTest() {
                         Text(if (ReturnTest.stage == Stage.DONE) "Run it again" else "Start the test")
                     }
                 }
-                Stage.HIDING -> Text("Hiding 5 test notifications…")
+                Stage.HIDING -> Text("Hiding 11 test notifications…")
                 Stage.TAP -> {
                     Text("Now pull down the notification shade and tap \"Test: tap me\".", fontWeight = FontWeight.Bold)
                     FilledTonalButton(onClick = { ReturnTest.finish(ctx) }) { Text("Go on without tapping") }

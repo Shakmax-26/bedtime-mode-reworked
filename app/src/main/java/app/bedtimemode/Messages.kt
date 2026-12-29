@@ -150,7 +150,7 @@ object Messages {
     }
 
     /** Messages you sent carry no sender, or the "you" person of the conversation. */
-    private fun isSelf(person: Person, user: Person): Boolean = when {
+    internal fun isSelf(person: Person, user: Person): Boolean = when {
         user.key != null -> person.key == user.key
         else -> person.key == null && person.uri == user.uri && person.name?.toString() == user.name?.toString()
     }

@@ -14,17 +14,19 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.toBitmap
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * An app can take its notification back while it is snoozed: Gmail and others do that for all of
- * theirs as soon as they are opened, chat apps when a chat is read on another device. So does
- * "Clear all" in the shade. Android then marks the snoozed one as cancelled and never shows it
- * again (SnoozeHelper.cancel / repost), and no app can undo that. For those, post our own copy
- * (title + text) that opens the original, so nothing is silently lost.
+ * A notification can be removed while it is snoozed: Gmail and others do that for all of theirs as
+ * soon as they are opened, Android does it when an app is updated or closed by force, and "Clear
+ * all" in the shade does it too (see [Causes]). Android then marks the snoozed one as cancelled and never shows it
+ * again (SnoozeHelper.cancel / repost, checked up to Android 17), and no app can undo that: only
+ * the app itself, by posting it again. For those, post our own copy (the text, or every message of
+ * a chat) that opens the original, so nothing is silently lost.
  *
  * By default that includes apps opened during bedtime: opening Gmail for one email clears the
  * others too, so it doesn't mean they were read ([Prefs.bringBackOpened]). Only group summaries,
@@ -45,6 +47,9 @@ object LostCopies {
     /** Newest content of hidden notifications, read just before the release (see [refresh]). */
     private val latest = ConcurrentHashMap<String, HeldItem>()
 
+    /** The hidden notifications themselves, read together with [latest], for their chats. */
+    private val originals = ConcurrentHashMap<String, Notification>()
+
     /**
      * Updates to a hidden notification reach nobody, but Android keeps the newest version, also of
      * one its app took back. Read just before the release, so a copy shows the last message
@@ -54,6 +59,7 @@ object LostCopies {
         for (sbn in hidden) {
             remember(sbn)
             HeldLog.itemOf(ctx, sbn, sbn.postTime)?.let { latest[sbn.key] = it }
+            originals[sbn.key] = sbn.notification
         }
     }
 
@@ -67,7 +73,72 @@ object LostCopies {
         taps.remove(key)
         looks.remove(key)
         latest.remove(key)
+        originals.remove(key)
     }
+
+    /** One message of a chat. [from] = who wrote it, null = you. */
+    internal data class Line(val text: String, val time: Long, val from: String?)
+
+    /** A chat as its app had it: [title] = the group's name, or who is in it (null for a one-to-one chat). */
+    internal data class ChatText(val title: String?, val lines: List<Line>)
+
+    /**
+     * Pure: the chat to show in a copy, or null if the plain text says it all: no chat, or Android
+     * hid its words from us ([redacted]). Messages without words (a picture on its own) are left out.
+     * Several people writing make it a group, also if the app doesn't say so.
+     */
+    internal fun chatText(title: String?, isGroup: Boolean, lines: List<Line>, redacted: String?): ChatText? {
+        if (redacted != null && lines.any { it.text == redacted }) return null
+        val said = lines.filter { it.text.isNotBlank() }
+        val people = said.mapNotNull { it.from }.distinct()
+        if (people.isEmpty()) return null
+        if (!isGroup && people.size == 1) return ChatText(null, said)
+        return ChatText(title?.takeIf { it.isNotBlank() } ?: people.filter { it.isNotBlank() }.joinToString(), said)
+    }
+
+    /** Every message of a chat notification with its own time; empty if it isn't a chat. */
+    private fun linesOf(n: Notification): List<Line> = runCatching {
+        NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages
+            ?.map { Line(it.text?.toString().orEmpty(), it.timestamp, from = null) }
+    }.getOrNull().orEmpty()
+
+    /**
+     * Pure: the app's own notification ([now]) has every message of our [copy], so the copy can go.
+     * The same words only count if the message also has the same time.
+     */
+    internal fun covers(now: List<Line>, copy: List<Line>): Boolean =
+        copy.isNotEmpty() && now.mapTo(HashSet()) { it.text to it.time }.containsAll(copy.map { it.text to it.time })
+
+    /**
+     * An app put a chat back itself after it got a copy (seen with WhatsApp, 2026-12-24):
+     * the real one takes the copy's place, unless a message is only in the copy.
+     */
+    fun originalBack(ctx: Context, sbn: StatusBarNotification) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val copies = runCatching { nm.activeNotifications.filter { it.id == ID && it.notification.channelId == CHANNEL } }.getOrDefault(emptyList())
+        val copy = copies.firstOrNull { it.tag == sbn.key } ?: return
+        if (!covers(now = linesOf(sbn.notification), copy = linesOf(copy.notification))) return
+        nm.cancel(sbn.key, ID)
+        if (copies.size == 1) nm.cancel(SUMMARY_ID)
+        EventLog.log(ctx, "its app posted ${sbn.key} again: copy removed")
+    }
+
+    /** Event log: which hidden ones their app changed meanwhile, also of those that come back (see [Causes]). */
+    fun logChanged(ctx: Context) {
+        val hiddenAt = HeldLog.read(ctx).groupBy { it.key }.mapValues { it.value.first().time }
+        val changed = latest.values.filter { it.posted > (hiddenAt[it.key] ?: return@filter false) }
+        if (changed.isEmpty()) return
+        EventLog.log(ctx, "changed by their app while hidden (last time): " + changed.sortedBy { it.posted }.joinToString("; ") { "${it.key} ${Format.logDayTime(it.posted)}" })
+    }
+
+    private fun chatOf(n: Notification, redacted: String?): ChatText? = runCatching {
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) ?: return null
+        val lines = style.messages.map { m ->
+            val from = m.person?.takeUnless { Messages.isSelf(it, style.user) }
+            Line(m.text?.toString().orEmpty(), m.timestamp, from?.let { it.name?.toString().orEmpty() })
+        }
+        chatText(style.conversationTitle?.toString(), style.isGroupConversation, lines, redacted)
+    }.getOrNull()
 
     /** Why a not-back notification gets no copy; null = post one. */
     enum class Skip(val why: String) {
@@ -130,8 +201,12 @@ object LostCopies {
             val now = latest[key] ?: return@mapNotNull logged
             now.copy(time = maxOf(now.time, logged?.time ?: 0L), status = now.status || logged?.status == true)
         }.sortedBy { it.time }
-        val checkOpened = !Prefs(ctx).bringBackOpened
-        val opened = if (checkOpened) items.minOfOrNull { it.time }?.let { AppUsage.lastOpened(ctx, it) } else null
+        val p = Prefs(ctx)
+        val checkOpened = !p.bringBackOpened
+        // A bit further back, to know about an app that was already on the screen by then.
+        val screen = items.minOfOrNull { it.time }?.let { AppUsage.screenEvents(ctx, it - 60 * 60_000L) }
+        val opened = if (checkOpened) screen?.let { AppUsage.lastOnScreen(it, System.currentTimeMillis()) } else null
+        val causes = HashMap<String, Causes.Cause>()
         val redacted = redactedText()
         val shown = active.groupBy({ HeldLog.identity(it) }, { it.postTime })
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -142,19 +217,39 @@ object LostCopies {
         for ((item, skip) in plan(items, opened, shown, redacted)) {
             val tap = taps.remove(item.key) ?: launchIntent(ctx, item.pkg)
             val look = looks.remove(item.key)
+            // What made it go. item.time = when its newest version arrived (or when it was hidden).
+            if (!item.status && !item.noCopy) {
+                val openedAt = screen?.let { AppUsage.firstOnScreen(it, item.pkg, item.time) }
+                val cause = Causes.causeOf(item.time, Causes.lastReset(ctx, p, item.pkg), openedAt, usageKnown = screen != null)
+                if (cause != null) causes[item.key] = cause
+                val hiddenAt = byKey[item.key]?.firstOrNull()?.time
+                val told = listOfNotNull(
+                    hiddenAt?.let { "hidden ${Format.logDayTime(it)}" },
+                    if (hiddenAt != null && item.posted > hiddenAt) "last changed by its app ${Format.logDayTime(item.posted)}" else "not changed since",
+                    if (cause == null) "cause unknown (no usage access)" else "app ${cause.why.words}" + if (cause.at > 0) " ${Format.logDayTime(cause.at)}" else "",
+                )
+                EventLog.log(ctx, "removed while hidden ${item.key}: ${told.joinToString()}")
+            }
             if (skip != null) {
                 EventLog.log(ctx, "no copy for ${item.key}: ${skip.why}")
                 outcomes[item.key] = skip.name
                 continue
             }
             val copy = if (redacted != null && item.text == redacted) item.copy(text = HIDDEN_BY_ANDROID) else item
-            runCatching { nm.notify(item.key, ID, copyOf(ctx, copy, look, tap)) }
-                .onSuccess { posted++; outcomes[item.key] = COPIED }
+            val chat = originals[item.key]?.let { chatOf(it, redacted) }
+            runCatching { nm.notify(item.key, ID, copyOf(ctx, copy, look, tap, chat)) }
+                .onSuccess {
+                    posted++
+                    outcomes[item.key] = COPIED
+                    if (chat != null) EventLog.log(ctx, "copy of ${item.key}: a chat with ${chat.lines.size} message(s)")
+                }
                 .onFailure { Log.w(TAG, "copy failed for ${item.key}", it) }
         }
         keys.forEach(::forget)
         // Shown next to each one in History, so it's clear what became of it.
-        if (outcomes.isNotEmpty()) History.updateLatest(Prefs(ctx)) { it.copy(outcomes = it.outcomes + outcomes) }
+        if (outcomes.isNotEmpty()) {
+            History.updateLatest(p) { it.copy(outcomes = it.outcomes + outcomes, causes = it.causes + causes) }
+        }
         if (posted > 1) {
             val summary = Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_bedtime)
@@ -189,7 +284,7 @@ object LostCopies {
         val pkg = listOfNotNull("com.whatsapp", Messages.defaultSmsApp(ctx), ctx.packageName)
             .first { runCatching { ctx.packageManager.getApplicationInfo(it, 0) }.isSuccess }
         val item = HeldItem(System.currentTimeMillis(), pkg, sender, "Sample of a morning copy", "sample")
-        runCatching { nm.notify("sample", ID, copyOf(ctx, item, look = null, tap = launchIntent(ctx, pkg))) }
+        runCatching { nm.notify("sample", ID, copyOf(ctx, item, look = null, tap = launchIntent(ctx, pkg), chat = null)) }
             .onFailure { Log.w(TAG, "sample copy failed", it) }
     }
 
@@ -197,13 +292,13 @@ object LostCopies {
      * The copy wears the original app's icons, so it reads as e.g. WhatsApp at a glance. Android
      * only lets an app post as itself, and ColorOS draws the poster's own icon (our moon) in the
      * round spot of an ordinary notification. A conversation shows its own picture there instead,
-     * so on Android 13+ the copy is a one-message conversation whose picture is the app's icon
-     * (see [conversation]). Elsewhere, or if that fails, it is a plain notification with the
-     * app's icon as its picture.
+     * so on Android 13+ the copy is a conversation whose picture is the app's icon (see
+     * [conversation]): with every message of the [chat], or one message for anything else.
+     * Elsewhere, or if that fails, it is a plain notification with the app's icon as its picture.
      */
-    private fun copyOf(ctx: Context, item: HeldItem, look: Look?, tap: PendingIntent?): Notification {
+    private fun copyOf(ctx: Context, item: HeldItem, look: Look?, tap: PendingIntent?, chat: ChatText?): Notification {
         val app = appLabel(ctx, item.pkg)
-        val name = item.title.ifBlank { app }
+        val name = (chat?.title ?: item.title).ifBlank { app }
         val picture = appIcon(ctx, item.pkg)
         val b = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(look?.icon?.let { redrawn(ctx, it, 24) } ?: Icon.createWithResource(ctx, R.drawable.ic_bedtime))
@@ -218,12 +313,31 @@ object LostCopies {
             .setGroup(GROUP)
             .apply { if (tap != null) setContentIntent(tap) }
         val shortcut = picture?.let { conversation(ctx, item.pkg, name, it) }
-        if (shortcut == null) return b.setStyle(Notification.BigTextStyle().bigText(item.text)).build()
+        if (shortcut == null) {
+            val all = chat?.lines?.joinToString("\n") { l ->
+                if (chat.title == null && l.from != null) l.text else "${l.from ?: YOU}: ${l.text}"
+            }
+            return b.setStyle(Notification.BigTextStyle().bigText(all ?: item.text)).build()
+        }
         val sender = Person.Builder().setName(name).setKey(shortcut).setIcon(picture).build()
-        val style = Notification.MessagingStyle(Person.Builder().setName("You").build())
-            .addMessage(item.text, item.time, sender)
+        val style = Notification.MessagingStyle(Person.Builder().setName(YOU).build())
+        if (chat == null) {
+            style.addMessage(item.text, item.time, sender)
+        } else {
+            if (chat.title != null) style.setConversationTitle(name).setGroupConversation(true)
+            for (l in chat.lines) {
+                val from = when {
+                    l.from == null -> null // you
+                    chat.title == null -> sender
+                    else -> Person.Builder().setName(l.from.ifBlank { app }).setKey("$shortcut:${l.from}").build()
+                }
+                style.addMessage(l.text, l.time, from)
+            }
+        }
         return b.setStyle(style).setShortcutId(shortcut).build()
     }
+
+    private const val YOU = "You"
 
     private const val SHORTCUT_PREFIX = "copy:"
 

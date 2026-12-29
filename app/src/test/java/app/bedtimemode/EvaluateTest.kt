@@ -234,7 +234,7 @@ class EvaluateTest {
     }
 
     @Test fun interruptedNightIsOneNight() {
-        val first = SessionRecord(100, 200, 3, 2, emptyMap(), missing = listOf("0|c|1"))
+        val first = SessionRecord(100, 200, 3, 2, emptyMap(), missing = listOf("0|c|1"), causes = mapOf("0|c|1" to Causes.Cause(Causes.Why.OPENED, 150), "0|a|1" to Causes.Cause(Causes.Why.UNKNOWN)))
         val r = Returns.continued(
             first, end = 400,
             night = setOf("0|a|1", "0|b|1", "0|c|1", "0|d|1"),
@@ -246,6 +246,7 @@ class EvaluateTest {
         assertEquals(4, r.held)
         assertEquals(1, r.returned) // only b is back so far
         assertEquals(listOf("0|c|1"), r.missing)
+        assertEquals(mapOf("0|c|1" to Causes.Cause(Causes.Why.OPENED, 150)), r.causes)
     }
 
     @Test fun chargingSessionDoesNotRestartAfterItEnded() {

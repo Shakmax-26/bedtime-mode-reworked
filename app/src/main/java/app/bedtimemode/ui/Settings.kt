@@ -291,9 +291,10 @@ internal fun PermissionsCard(s: UiState, ctx: Context) {
         PermissionRow("Alarms & reminders", "To start and stop on time", su.exactAlarm) { Setup.openExactAlarmSettings(ctx) }
         PermissionRow("Notifications", "For the \"Bedtime is on\" notice", su.postNotifications) { Setup.openAppNotificationSettings(ctx) }
         PermissionRow("No battery limits", "So it keeps running at night", su.battery) { Setup.requestBatteryExemption(ctx) }
-        // Only used to tell which apps were opened, so not needed when everything comes back.
-        if (!s.bringBackOpened) {
-            PermissionRow("Usage access", "So messages you already read don't come back", su.usageAccess) { Setup.openUsageAccessSettings(ctx) }
+        // When everything comes back it only adds the reason to History, so it isn't asked for.
+        if (!s.bringBackOpened || su.usageAccess) {
+            val why = if (s.bringBackOpened) "So History can say why an app removed a notification" else "So messages you already read don't come back"
+            PermissionRow("Usage access", why, su.usageAccess) { Setup.openUsageAccessSettings(ctx) }
         }
         if (callsRing(s)) {
             PermissionRow("Full-screen calls", "So allowed calls show the call screen on a locked phone", su.fullScreenCalls) {

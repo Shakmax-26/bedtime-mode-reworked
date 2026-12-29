@@ -100,4 +100,33 @@ class LostCopiesTest {
         // Might be a real alert (baby monitor, doorbell): never dropped.
         for (c in listOf("status", "service", "alarm", "sys", "event")) assertFalse(c, status(pkg = "com.nanit.baby", category = c))
     }
+
+    private fun line(text: String, from: String?, at: Long = 0) = LostCopies.Line(text, at, from)
+
+    /** 2026-12-29: the copy of a WhatsApp group only had its newest message. */
+    @Test fun aChatKeepsAllItsMessages() {
+        val said = listOf(line("Hi all", "Ann", 1), line("On my way", null, 2), line("Ok", "Ben", 3))
+        assertEquals(LostCopies.ChatText("Family (2 messages)", said), LostCopies.chatText("Family (2 messages)", true, said, null))
+    }
+
+    @Test fun oneToOneChatHasNoTitle() {
+        val said = listOf(line("Hi", "Mom"), line("Call me", "Mom"))
+        assertEquals(LostCopies.ChatText(null, said), LostCopies.chatText("Mom", false, said, null))
+    }
+
+    @Test fun severalPeopleAreAGroupEvenIfTheAppDoesntSaySo() {
+        val said = listOf(line("Hi", "Ann"), line("Yo", "Ben"), line("Bye", "Ann"))
+        assertEquals("Ann, Ben", LostCopies.chatText(null, false, said, null)?.title)
+        assertEquals("Trip", LostCopies.chatText("Trip", false, said, null)?.title)
+        assertEquals("Ann", LostCopies.chatText(" ", true, listOf(line("Hi", "Ann")), null)?.title)
+        assertEquals("", LostCopies.chatText(null, true, listOf(line("Hi", "")), null)?.title) // shown with the app's name
+    }
+
+    @Test fun noChatWithoutWordsFromSomeoneElse() {
+        assertEquals(null, LostCopies.chatText("Mom", false, emptyList(), null))
+        assertEquals(null, LostCopies.chatText("Mom", false, listOf(line("Sent by me", null)), null))
+        assertEquals(null, LostCopies.chatText("Mom", false, listOf(line("", "Mom")), null))
+        // Android hid the words: the copy says so instead of showing the stand-in text.
+        assertEquals(null, LostCopies.chatText("Bank", false, listOf(line("Hidden", "Bank")), redacted = "Hidden"))
+    }
 }

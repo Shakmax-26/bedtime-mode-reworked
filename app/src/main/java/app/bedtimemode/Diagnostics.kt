@@ -3,7 +3,10 @@ package app.bedtimemode
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * The "Save diagnostic log" file: phone, settings, permissions, recent nights and the
@@ -53,10 +56,17 @@ object Diagnostics {
                 appendLine()
             }
             appendLine()
+            // An update clears an app's notifications, hidden ones too (see Causes).
+            appendLine("== Last update of apps with notifications ==")
+            val apps = History.read(p).flatMapTo(sortedSetOf()) { it.apps.keys } + p.heldKeys.map(History::pkgOf) + Messages.listedApps(ctx, p)
+            appendLine(apps.mapNotNull { a -> Causes.lastUpdated(ctx, a)?.let { a to it } }.sortedByDescending { it.second }.joinToString("\n") { (a, t) -> "$a ${updated.format(Instant.ofEpochMilli(t))}" })
+            appendLine()
             appendLine("== Events (last 2 weeks) ==")
             appendLine(EventLog.tail(ctx, Int.MAX_VALUE))
         }
     }
+
+    private val updated = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
     /** Writes the report to [uri] (from the system's "save as" picker). */
     fun save(ctx: Context, uri: Uri): Boolean = runCatching {

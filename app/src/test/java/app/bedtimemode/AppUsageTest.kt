@@ -31,4 +31,27 @@ class AppUsageTest {
         val r = AppUsage.lastOnScreen(listOf(ScreenEvent("wa", true, 1000), ScreenEvent("wa", false, 2000)), now = 100_000)
         assertNull(r["gm"])
     }
+
+    private val twice = listOf(
+        ScreenEvent("gm", true, 1000), ScreenEvent("gm", false, 2000), ScreenEvent("wa", true, 2500), ScreenEvent("wa", false, 2600),
+        ScreenEvent("gm", true, 5000), ScreenEvent("gm", false, 6000), ScreenEvent("gm", true, 9000),
+    )
+
+    @Test fun firstOpenedAfterItWasHidden() {
+        assertEquals(5000L, AppUsage.firstOnScreen(twice, "gm", after = 3000))
+        assertEquals(9000L, AppUsage.firstOnScreen(twice, "gm", after = 7000))
+    }
+
+    @Test fun openWhenItWasHiddenCountsAsThen() {
+        assertEquals(1500L, AppUsage.firstOnScreen(twice, "gm", after = 1500))
+        assertEquals(9500L, AppUsage.firstOnScreen(twice, "gm", after = 9500)) // never left since
+        // Opened before the first event we know of.
+        assertEquals(100L, AppUsage.firstOnScreen(listOf(ScreenEvent("gm", false, 200)), "gm", after = 100))
+    }
+
+    /** 2026-12-22: WhatsApp took back two chats overnight without being opened on the phone. */
+    @Test fun notOpenedOnThisPhone() {
+        assertNull(AppUsage.firstOnScreen(twice, "wa", after = 3000))
+        assertNull(AppUsage.firstOnScreen(twice, "never", after = 0))
+    }
 }
